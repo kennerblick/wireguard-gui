@@ -1,0 +1,24 @@
+services:
+  wg-acl-manager:
+    build: .
+    container_name: wg-acl-manager
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    environment:
+      - LEGACY_PUBKEY=${LEGACY_PUBKEY}
+      - LEGACY_ENDPOINT=${LEGACY_ENDPOINT}
+      - CONTAINER_WG_IP=${CONTAINER_WG_IP:-10.250.0.250}
+      - LEGACY_WG_IP=${LEGACY_WG_IP:-10.250.0.1}
+      - TARGET_WG_INTERFACE=${TARGET_WG_INTERFACE:-wg0}
+      - LEGACY_SSH_USER=${LEGACY_SSH_USER:-root}
+      - FLASK_SECRET=${FLASK_SECRET:-change-me-in-production}
+    ports:
+      - "8080:8080"
+    volumes:
+      - wg-acl-data:/data
+
+volumes:
+  wg-acl-data:
