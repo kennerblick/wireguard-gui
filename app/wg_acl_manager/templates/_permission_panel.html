@@ -1,4 +1,4 @@
-{% macro panel(client, my_networks, rules_by_client, all_tags, services_flat, redirect_to) %}
+{% macro panel(client, my_networks, rules_by_client, all_tags, services_flat, redirect_to, policies_by_client={}) %}
     {% if client.system in ("windows", "linux") %}
     <p class="muted small">
         <a href="{{ url_for('client_allowedips_script', client_id=client.id) }}" class="link-btn">&#8595; AllowedIPs-Update-Skript ({{ "PowerShell" if client.system == "windows" else "Shell" }})</a>
@@ -23,6 +23,15 @@
     {% endif %}
 
     {% if client.restricted %}
+    {% set my_policies = policies_by_client.get(client.id, []) %}
+    {% if my_policies %}
+    <p class="small">
+        <span class="muted">Ueber Freigaben (Seite "Freigaben"):</span>
+        {% for p in my_policies %}
+        <span class="badge badge-group" title="Freigabe {{ p.name }}">{{ p.service_group_name }} &rarr; {{ p.dest_tag_name }}</span>
+        {% endfor %}
+    </p>
+    {% endif %}
     <table class="rules-table perm-rules-table">
         <thead>
             <tr><th>Ziel</th><th>Dienst</th><th>Protokoll / Port</th><th></th></tr>
@@ -49,7 +58,7 @@
                 </td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="empty-row">Keine Regeln - Client kann aktuell nirgendwo hin (nur DROP).</td></tr>
+            <tr><td colspan="4" class="empty-row">{% if my_policies %}Keine Einzelregeln - nur die Freigaben oben.{% else %}Keine Regeln - Client kann aktuell nirgendwo hin (nur DROP).{% endif %}</td></tr>
             {% endfor %}
             <tr class="rule-add-row">
                 <td colspan="4">

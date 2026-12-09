@@ -43,7 +43,7 @@ def delete_tag(tag_id):
     if tag:
         tags_module.delete_tag(db, tag_id)
         flash(
-            f"Gruppe {tag['name']!r} geloescht. Regeln, die auf diese Gruppe zielten, wurden mit entfernt - "
+            f"Gruppe {tag['name']!r} geloescht. Regeln und Freigaben, die diese Gruppe nutzten, wurden mit entfernt - "
             f"betroffene Clients bei Bedarf erneut 'anwenden'.",
             "success",
         )

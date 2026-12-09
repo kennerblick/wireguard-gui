@@ -292,6 +292,25 @@ iptables-Grundkonfiguration.
     nicht erst zum Router weiterleiten, unabhängig von den ACL-Regeln
     dieser App. Beim "Peers importieren" werden bereits so konfigurierte
     Netze automatisch erkannt und übernommen.
+12. **Freigaben und Dienstgruppen**: Unter "Freigaben" wird ein ganzes
+    Bündel von Diensten für eine Gruppe von Clients auf eine Gruppe von
+    Zielen freigegeben, statt jede Kombination einzeln als Regel anzulegen.
+    Eine **Dienstgruppe** fasst mehrere Dienste zusammen; vorhanden ist
+    bereits `FreeIPA` (HTTP/HTTPS, LDAP/LDAPS, Kerberos und kpasswd TCP+UDP,
+    DNS TCP+UDP, NTP), eigene Dienstgruppen lassen sich anlegen und per
+    Checkbox befüllen. Eine **Freigabe** verbindet Quellgruppe, Zielgruppe
+    und Dienstgruppe, z.B.:
+    - Gruppe `ipa-server` mit den FreeIPA-Servern anlegen,
+    - Gruppe `ipa-clients` mit allen Servern und Clients, die FreeIPA nutzen,
+    - Freigabe `ipa-clients` → `ipa-server` mit Dienstgruppe `FreeIPA`.
+
+    Jedes eingeschränkte Mitglied der Quellgruppe darf danach alle Mitglieder
+    der Zielgruppe auf allen Diensten der Dienstgruppe erreichen (zusätzlich
+    zu seinen Einzelregeln). Anlegen/Löschen einer Freigabe und Ändern einer
+    Dienstgruppe werden für alle betroffenen Clients sofort angewendet;
+    geänderte Gruppen-Mitgliedschaften wirken wie bei Gruppen-Regeln erst
+    nach erneutem "Anwenden". In der Client-Karte erscheinen geerbte
+    Freigaben als Badge, im Netzplan als Kante zur Zielgruppe.
 
 **Peer-Namen im Dashboard/Netzplan:** Die Spalte "Name" im WireGuard-Status
 sowie die Beschriftungen im Netzplan werden aus der WireGuard-Config des

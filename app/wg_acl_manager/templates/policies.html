@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="panel">
+    <h2>Freigaben</h2>
+    <p class="muted small">
+        Eine Freigabe erlaubt allen Mitgliedern der <strong>Quellgruppe</strong>
+        den Zugriff auf alle Mitglieder der <strong>Zielgruppe</strong> -
+        mit allen Diensten der gewaehlten <strong>Dienstgruppe</strong>.
+        Beispiel: Quellgruppe "ipa-clients", Zielgruppe "ipa-server",
+        Dienstgruppe "FreeIPA". Gilt nur fuer eingeschraenkte Clients und
+        zusaetzlich zu deren Einzelregeln. Anlegen/Loeschen wendet die
+        betroffenen Clients sofort an; geaenderte Gruppen-Mitgliedschaften
+        (Seite "Gruppen") wirken erst nach erneutem "Anwenden".
+    </p>
+
+    {% if not policies %}
+    <p class="muted">Noch keine Freigaben angelegt.</p>
+    {% else %}
+    <table class="rules-table">
+        <thead>
+            <tr><th>Name</th><th>Quellgruppe</th><th></th><th>Zielgruppe</th><th>Dienstgruppe</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for p in policies %}
+            <tr>
+                <td>{{ p.name }}</td>
+                <td><span class="badge badge-group">{{ p.src_tag_name }}</span></td>
+                <td>&rarr;</td>
+                <td><span class="badge badge-group">{{ p.dest_tag_name }}</span></td>
+                <td>{{ p.service_group_name }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('delete_policy', policy_id=p.id) }}"
+                          onsubmit="return confirm('Freigabe {{ p.name }} wirklich loeschen?');">
+                        <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <h3>Neue Freigabe</h3>
+    {% if not all_tags %}
+    <p class="muted small">Zuerst unter "Gruppen" Quell- und Zielgruppe anlegen und Clients zuordnen.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('add_policy') }}" class="inline-form">
+        <input type="text" name="name" placeholder="Name, z.B. FreeIPA-Zugriff" required>
+        <select name="src_tag_id" required>
+            <option value="">— Quellgruppe —</option>
+            {% for t in all_tags %}<option value="{{ t.id }}">{{ t.name }} ({{ t.member_count }})</option>{% endfor %}
+        </select>
+        <span>&rarr;</span>
+        <select name="dest_tag_id" required>
+            <option value="">— Zielgruppe —</option>
+            {% for t in all_tags %}<option value="{{ t.id }}">{{ t.name }} ({{ t.member_count }})</option>{% endfor %}
+        </select>
+        <select name="service_group_id" required>
+            <option value="">— Dienstgruppe —</option>
+            {% for g in service_groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Anlegen</button>
+    </form>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Dienstgruppen</h2>
+    <p class="muted small">
+        Buendel von Diensten (siehe "Dienste"), die eine Freigabe als Ganzes
+        erlaubt. Haken werden sofort uebernommen und alle Clients, die die
+        Gruppe ueber eine Freigabe nutzen, neu angewendet.
+    </p>
+    {% for g in service_groups %}
+    <div class="tag-card">
+        <div class="tag-card-header">
+            <div>
+                <strong>{{ g.name }}</strong>
+                <span class="badge badge-group">{{ services_by_group[g.id] | length }} Dienst{{ "e" if services_by_group[g.id] | length != 1 else "" }}</span>
+                {% if g.is_builtin %}<span class="muted small">Standard</span>{% endif %}
+            </div>
+            {% if not g.is_builtin %}
+            <form method="post" action="{{ url_for('delete_service_group', group_id=g.id) }}"
+                  onsubmit="return confirm('Dienstgruppe {{ g.name }} wirklich loeschen?');">
+                <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
+            </form>
+            {% endif %}
+        </div>
+        <form method="post" action="{{ url_for('set_service_group_members', group_id=g.id) }}" class="tag-members">
+            {% set my_ids = member_ids_by_group.get(g.id, []) %}
+            {% for s in all_services %}
+            <label class="checkbox-label tag-member-checkbox">
+                <input type="checkbox" name="service_ids" value="{{ s.id }}"
+                       {% if s.id in my_ids %}checked{% endif %}
+                       onchange="this.form.submit()">
+                {{ s.name }} <span class="mono small">{% if s.port %}{{ s.protocol }}/{{ s.port }}{% else %}alle{% endif %}</span>
+            </label>
+            {% endfor %}
+        </form>
+    </div>
+    {% endfor %}
+
+    <h3>Neue Dienstgruppe</h3>
+    <form method="post" action="{{ url_for('add_service_group') }}" class="inline-form">
+        <input type="text" name="name" placeholder="Name, z.B. Monitoring" required>
+        <button type="submit" class="btn btn-primary">Anlegen</button>
+    </form>
+</section>
+
+{% endblock %}

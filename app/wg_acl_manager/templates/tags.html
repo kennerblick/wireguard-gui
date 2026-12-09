@@ -23,7 +23,7 @@
                     <span class="badge badge-group">{{ t.member_count }} Mitglied{{ "er" if t.member_count != 1 else "" }}</span>
                 </div>
                 <form method="post" action="{{ url_for('delete_tag', tag_id=t.id) }}"
-                      onsubmit="return confirm('Gruppe {{ t.name }} wirklich loeschen? Regeln, die darauf zielen, werden mit entfernt.');">
+                      onsubmit="return confirm('Gruppe {{ t.name }} wirklich loeschen? Regeln und Freigaben, die sie nutzen, werden mit entfernt.');">
                     <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
                 </form>
             </div>

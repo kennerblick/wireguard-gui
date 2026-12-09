@@ -105,7 +105,32 @@ BUILTIN_SERVICES = [
     # dem Repository-/Gateway-Server im Bereich 2500-3300.
     ("Veeam VBR", "tcp", 10006),
     ("Veeam Data Mover", "tcp", "2500-3300"),
+    # Bausteine fuer die FreeIPA-Dienstgruppe (siehe BUILTIN_SERVICE_GROUPS) -
+    # je Protokoll ein eigener Dienst, da ein Dienst genau ein Protokoll traegt.
+    ("DNS (TCP)", "tcp", 53),
+    ("DNS (UDP)", "udp", 53),
+    ("Kerberos (TCP)", "tcp", 88),
+    ("Kerberos (UDP)", "udp", 88),
+    ("NTP", "udp", 123),
+    ("LDAP", "tcp", 389),
+    ("LDAPS", "tcp", 636),
+    ("Kerberos kpasswd (TCP)", "tcp", 464),
+    ("Kerberos kpasswd (UDP)", "udp", 464),
     ("Alle Ports", "all", None),
+]
+
+# Dienstgruppen: benannte Buendel von Diensten (z.B. alle Ports, die ein
+# FreeIPA-Client zum IPA-Server braucht), die eine Freigabe (siehe
+# policies.py) als Ganzes erlaubt. Mitglieder werden nur beim ERSTEN Anlegen
+# der Gruppe gesetzt (db.run_migrations()) - spaetere Anpassungen in der UI
+# ueberschreibt ein Neustart nicht.
+BUILTIN_SERVICE_GROUPS = [
+    ("FreeIPA", [
+        "HTTP", "HTTPS", "LDAP", "LDAPS",
+        "Kerberos (TCP)", "Kerberos (UDP)",
+        "Kerberos kpasswd (TCP)", "Kerberos kpasswd (UDP)",
+        "DNS (TCP)", "DNS (UDP)", "NTP",
+    ]),
 ]
 
 # Tags, die "Client bereitstellen" automatisch je Plattform vergibt.

@@ -8,7 +8,7 @@ import datetime
 import ipaddress
 import math
 
-from . import config, firewall, networks, tags, wireguard
+from . import config, firewall, networks, policies, tags, wireguard
 
 
 def build_rules_context(db):
@@ -41,8 +41,22 @@ def build_rules_context(db):
         for row in networks.all_networks_with_client(db)
     ]
 
+    policies_by_client = {}
+    for row in db.execute(
+        """
+        SELECT ct.client_id, p.name, dt.name AS dest_tag_name, sg.name AS service_group_name
+        FROM policies p
+        JOIN client_tags ct ON ct.tag_id = p.src_tag_id
+        JOIN tags dt ON dt.id = p.dest_tag_id
+        JOIN service_groups sg ON sg.id = p.service_group_id
+        ORDER BY p.name
+        """
+    ).fetchall():
+        policies_by_client.setdefault(row["client_id"], []).append(row)
+
     return {
         "rules_by_client": rules_by_client,
+        "policies_by_client": policies_by_client,
         "services_flat": services_flat,
         "all_tags": all_tags,
         "known_destinations": known_destinations,
@@ -95,10 +109,28 @@ def apply_client(db, client):
         (client["id"],),
     ).fetchall()
     rules = resolve_rule_targets(db, client["id"], raw_rules)
+    rules += policies.policy_rule_rows(db, client["id"])
     script = firewall.build_apply_script(client["wg_ip"], rules, hook_chain)
     ok, out = wireguard.run_on_target(script)
     log_apply(db, client["id"], ok, out)
     return ok, out
+
+
+def apply_clients(db, client_ids):
+    """Wendet mehrere Clients nacheinander an (z.B. alle Quellgruppen-
+    Mitglieder einer geaenderten Freigabe). Gibt (anzahl, fehlerliste) zurueck,
+    fehlerliste mit "Label: Ausgabe"-Eintraegen."""
+    errors = []
+    count = 0
+    for client_id in sorted(client_ids):
+        client = db.execute("SELECT * FROM clients WHERE id = ?", (client_id,)).fetchone()
+        if not client:
+            continue
+        count += 1
+        ok, out = apply_client(db, client)
+        if not ok:
+            errors.append(f"{client['label']}: {out}")
+    return count, errors
 
 
 def reapply_all_on_startup():
@@ -277,6 +309,19 @@ def build_netzplan_data(db):
                 seen_ips.add(dest_key)
                 ring_ips.append(dest_key)
         edge_map.setdefault((r["src_ip"], dest_key), []).append(r["service_name"])
+
+    # Freigaben: je Quellgruppen-Mitglied eine Kante zum Zielgruppen-Pseudo-
+    # Knoten, beschriftet mit der Dienstgruppe (statt jedem Einzeldienst).
+    for p in policies.list_policies(db):
+        dest_key = f"__tag_{p['dest_tag_id']}__"
+        pseudo_labels[dest_key] = f"Gruppe: {p['dest_tag_name']}"
+        if dest_key not in seen_ips:
+            seen_ips.add(dest_key)
+            group_keys.append(dest_key)
+        for src_ip in tags.tag_member_ips(db, p["src_tag_id"]):
+            edge_map.setdefault((src_ip, dest_key), []).append(
+                f"{p['service_group_name']} (Freigabe {p['name']})"
+            )
 
     if show_internet_node and "__any__" not in seen_ips:
         ring_ips.append("__any__")
