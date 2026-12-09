@@ -23,7 +23,7 @@ services:
       # Oeffentlicher Endpoint (Host:Port) dieses Servers - wird fuer die
       # Client-Provisionierung ("Client bereitstellen") in generierte
       # Client-Configs eingesetzt.
-      - WG_SERVER_ENDPOINT=${WG_SERVER_ENDPOINT:-${LEGACY_ENDPOINT:-}}
+      - WG_SERVER_ENDPOINT=${WG_SERVER_ENDPOINT:-}
       - FLASK_SECRET=${FLASK_SECRET:-change-me-in-production}
       - ADMIN_USER=${ADMIN_USER:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}

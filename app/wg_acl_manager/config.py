@@ -12,27 +12,9 @@ SSH_KEY = "/data/ssh/id_ed25519"
 SSH_CONTROL_DIR = os.path.dirname(SSH_KEY)
 
 
-def _env_with_legacy_fallback(new_name: str, old_name: str, default: str = "") -> str:
-    """Liest new_name, faellt sonst auf old_name zurueck (mit Hinweis).
-
-    Die LEGACY_*-Variablen aus frueheren Versionen (benannt nach einem
-    konkreten Server) wurden zu generischen WG_SERVER_*-Namen umbenannt.
-    Bestehende .env-Dateien mit den alten Namen funktionieren dank dieses
-    Fallbacks unveraendert weiter.
-    """
-    val = os.environ.get(new_name)
-    if val is not None:
-        return val
-    val = os.environ.get(old_name)
-    if val is not None:
-        print(f"[app] HINWEIS: {old_name} ist veraltet, bitte in der .env auf {new_name} umbenennen.")
-        return val
-    return default
-
-
-WG_SERVER_TUNNEL_IP = _env_with_legacy_fallback("WG_SERVER_TUNNEL_IP", "LEGACY_WG_IP", "10.250.0.1")
-WG_SERVER_SSH_USER = _env_with_legacy_fallback("WG_SERVER_SSH_USER", "LEGACY_SSH_USER", "root")
-WG_SERVER_ENDPOINT = _env_with_legacy_fallback("WG_SERVER_ENDPOINT", "LEGACY_ENDPOINT", "")
+WG_SERVER_TUNNEL_IP = os.environ.get("WG_SERVER_TUNNEL_IP", "10.250.0.1")
+WG_SERVER_SSH_USER = os.environ.get("WG_SERVER_SSH_USER", "root")
+WG_SERVER_ENDPOINT = os.environ.get("WG_SERVER_ENDPOINT", "")
 TARGET_WG_INTERFACE = os.environ.get("TARGET_WG_INTERFACE", "wg0")
 
 EXEC_MODE = os.environ.get("EXEC_MODE", "ssh").strip().lower()
