@@ -24,6 +24,7 @@
                 </div>
                 <form method="post" action="{{ url_for('delete_tag', tag_id=t.id) }}"
                       onsubmit="return confirm('Gruppe {{ t.name }} wirklich loeschen? Regeln und Freigaben, die sie nutzen, werden mit entfernt.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
                 </form>
             </div>
@@ -31,6 +32,7 @@
             <p class="muted small">Noch keine Clients erfasst (siehe "Berechtigungen").</p>
             {% else %}
             <form method="post" action="{{ url_for('set_tag_members', tag_id=t.id) }}" class="tag-members">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% set my_member_ids = member_ids_by_tag.get(t.id, []) %}
                 {% for c in all_clients %}
                 <label class="checkbox-label tag-member-checkbox">
@@ -50,6 +52,7 @@
 <section class="panel">
     <h2>Neue Gruppe anlegen</h2>
     <form method="post" action="{{ url_for('add_tag') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Name, z.B. mikrotik oder server" required>
         <button type="submit" class="btn btn-primary">Anlegen</button>
     </form>

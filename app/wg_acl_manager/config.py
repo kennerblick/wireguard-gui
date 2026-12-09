@@ -6,6 +6,7 @@ Modul gefahrlos importiert werden, ohne Zirkelbezuege zu riskieren.
 
 import os
 import re
+import secrets
 
 DB_PATH = "/data/db/wgacl.db"
 SSH_KEY = "/data/ssh/id_ed25519"
@@ -31,7 +32,14 @@ if not ADMIN_USER or not ADMIN_PASSWORD:
         "die Web-UI ist ohne Anmeldung erreichbar (siehe README/.env.example)."
     )
 
-FLASK_SECRET = os.environ.get("FLASK_SECRET", "dev-secret-change-me")
+# Signiert die Session (Flash-Meldungen, CSRF-Token). Leer oder einer der
+# bekannten Platzhalter aus Compose/.env.example -> zufaelliger Wert pro
+# Prozessstart: sicher, nur verfallen offene Formulare bei einem Neustart.
+_FLASK_SECRET_PLACEHOLDERS = {"", "dev-secret-change-me", "change-me-in-production"}
+FLASK_SECRET = os.environ.get("FLASK_SECRET", "").strip()
+if FLASK_SECRET in _FLASK_SECRET_PLACEHOLDERS:
+    FLASK_SECRET = secrets.token_hex(32)
+    print("[app] HINWEIS: FLASK_SECRET nicht gesetzt - nutze zufaelligen Wert (gilt bis zum Neustart).")
 
 VALID_PROTOCOLS = {"tcp", "udp", "all"}
 SERVICE_NAME_RE = re.compile(r"^[A-Za-z0-9 _.\-()]{1,64}$")

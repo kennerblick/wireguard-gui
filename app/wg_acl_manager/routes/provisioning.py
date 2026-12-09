@@ -28,6 +28,29 @@ def _parse_networks(raw: str):
     return valid, invalid
 
 
+# Antworten mit Skripten/Configs koennen einen PresharedKey enthalten - nicht
+# im Browser-/Proxy-Cache ablegen.
+NO_STORE_HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+
+
+def _download(content, filename, mimetype):
+    return Response(
+        content,
+        mimetype=mimetype,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', **NO_STORE_HEADERS},
+    )
+
+
+def _read_psk():
+    """PSK aus dem Formular: (psk_oder_None, fehler_oder_None). Wird im Browser
+    erzeugt (provision.html, crypto.getRandomValues) und ausschliesslich per
+    POST-Body uebertragen - nie in einer URL, nie in der DB."""
+    psk = provisioning.validate_wg_psk(request.form.get("psk", ""))
+    if psk is False:
+        return None, "Ungueltiger PresharedKey (muss ein Base64-kodierter 32-Byte-Wert sein)."
+    return psk, None
+
+
 def _fetch_hub_context():
     """Ermittelt Public Key, Endpoint und Netz-CIDR des Ziel-Servers -
     gemeinsam benoetigt von allen Script-/Config-Generatoren dieser Seite
@@ -72,11 +95,17 @@ def provision():
     return render_template("provision.html", suggested_ip=suggested_ip, ip_error=ip_error, kind=kind)
 
 
-@app.route("/provision/script")
+@app.route("/provision/script", methods=["POST"])
 def provision_script():
-    platform = request.args.get("platform", "linux").strip().lower()
-    label = request.args.get("label", "").strip()
-    ip_raw = request.args.get("ip", "").strip()
+    # POST statt GET: das Formular traegt ggf. einen PresharedKey, der in
+    # einer URL in Browser-Verlauf und Server-Logs landen wuerde.
+    platform = request.form.get("platform", "linux").strip().lower()
+    label = request.form.get("label", "").strip()
+    ip_raw = request.form.get("ip", "").strip()
+    psk, psk_error = _read_psk()
+    if psk_error:
+        flash(psk_error, "error")
+        return redirect(url_for("provision"))
 
     if not config.LABEL_RE.match(label):
         flash("Ungueltiger Name (erlaubt: Buchstaben, Zahlen, Leerzeichen, . _ - ( )).", "error")
@@ -93,22 +122,24 @@ def provision_script():
         return redirect(url_for("provision"))
 
     ip_str = str(ip_obj)
-    managed_networks, invalid_networks = _parse_networks(request.args.get("networks", ""))
+    managed_networks, invalid_networks = _parse_networks(request.form.get("networks", ""))
     if invalid_networks:
         flash(f"Ungueltige verwaltete Netze ignoriert: {', '.join(invalid_networks)}", "error")
 
     if platform == "linux":
-        content = provisioning.render_linux_script(label, ip_str, hub_pubkey, hub_endpoint, network_cidr, syslog_host)
+        content = provisioning.render_linux_script(
+            label, ip_str, hub_pubkey, hub_endpoint, network_cidr, syslog_host, psk=psk,
+        )
         filename = f"setup-wg-client-{label}.sh"
         mimetype = "text/x-shellscript"
     elif platform == "windows":
-        content = provisioning.render_windows_script(label, ip_str, hub_pubkey, hub_endpoint, network_cidr)
+        content = provisioning.render_windows_script(label, ip_str, hub_pubkey, hub_endpoint, network_cidr, psk=psk)
         filename = f"setup-wg-client-{label}.ps1"
         mimetype = "text/plain"
     elif platform == "mikrotik":
         content = provisioning.render_mikrotik_script(
             label, ip_str, hub_pubkey, hub_endpoint, network_cidr, syslog_host,
-            managed_networks=managed_networks,
+            managed_networks=managed_networks, psk=psk,
         )
         filename = f"mikrotik-setup-{label}.rsc"
         mimetype = "text/plain"
@@ -116,11 +147,7 @@ def provision_script():
         flash(f"Unbekannte Plattform: {platform!r}", "error")
         return redirect(url_for("provision"))
 
-    return Response(
-        content,
-        mimetype=mimetype,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return _download(content, filename, mimetype)
 
 
 @app.route("/clients/<int:client_id>/allowedips-script")
@@ -162,11 +189,7 @@ def client_allowedips_script(client_id):
         filename = f"update-allowedips-{client['label']}.sh"
         mimetype = "text/x-shellscript"
 
-    return Response(
-        content,
-        mimetype=mimetype,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return _download(content, filename, mimetype)
 
 
 @app.route("/provision/register", methods=["POST"])
@@ -193,6 +216,10 @@ def provision_register():
     if pubkey is None:
         flash("Ungueltiger Public Key (muss ein Base64-kodierter 32-Byte-Wert sein).", "error")
         return redirect(url_for("provision"))
+    psk, psk_error = _read_psk()
+    if psk_error:
+        flash(psk_error, "error")
+        return redirect(url_for("provision"))
     managed_networks, invalid_networks = _parse_networks(request.form.get("networks", ""))
     if invalid_networks:
         flash(f"Ungueltige verwaltete Netze ignoriert: {', '.join(invalid_networks)}", "error")
@@ -203,7 +230,9 @@ def provision_register():
         # die die Typ-Unterscheidung eigentlich verhindern soll).
         kind = "router"
 
-    ok, out = provisioning.register_peer_on_target(pubkey, str(ip_obj), label, extra_networks=managed_networks)
+    ok, out = provisioning.register_peer_on_target(
+        pubkey, str(ip_obj), label, extra_networks=managed_networks, psk=psk,
+    )
     if not ok:
         flash(f"Peer-Registrierung auf dem Server fehlgeschlagen: {out}", "error")
         return redirect(url_for("provision"))
@@ -228,7 +257,7 @@ def provision_register():
             networks.set_client_networks(db, client_id, managed_networks)
 
         flash(
-            f"Peer {label} ({ip_obj}) auf dem Server registriert und als eingeschraenkter "
+            f"Peer {label} ({ip_obj}) auf dem Server registriert{' (mit PresharedKey)' if psk else ''} und als eingeschraenkter "
             f"Client ohne Regeln angelegt"
             + (f" (Gruppe {tag_name!r} zugewiesen)" if tag_name else "")
             + (f", verwaltet Netz(e) {', '.join(managed_networks)}" if managed_networks else "")
@@ -273,13 +302,17 @@ def provision_desktop_config():
     if pubkey is None:
         flash("Ungueltiger Public Key (muss ein Base64-kodierter 32-Byte-Wert sein).", "error")
         return redirect(url_for("provision"))
+    psk, psk_error = _read_psk()
+    if psk_error:
+        flash(psk_error, "error")
+        return redirect(url_for("provision"))
 
     hub_pubkey, hub_endpoint, network_cidr, _syslog_host, error = _fetch_hub_context()
     if error:
         flash(error, "error")
         return redirect(url_for("provision"))
 
-    ok, out = provisioning.register_peer_on_target(pubkey, str(ip_obj), label)
+    ok, out = provisioning.register_peer_on_target(pubkey, str(ip_obj), label, psk=psk)
     if not ok:
         flash(f"Peer-Registrierung auf dem Server fehlgeschlagen: {out}", "error")
         return redirect(url_for("provision"))
@@ -300,9 +333,7 @@ def provision_desktop_config():
         # provision_register fuer die gleiche Semantik im Zwei-Schritte-Fall.
         pass
 
-    content = provisioning.render_ubuntu_desktop_config(label, str(ip_obj), hub_pubkey, hub_endpoint, network_cidr)
-    return Response(
-        content,
-        mimetype="text/plain",
-        headers={"Content-Disposition": f'attachment; filename="{label}.conf"'},
+    content = provisioning.render_ubuntu_desktop_config(
+        label, str(ip_obj), hub_pubkey, hub_endpoint, network_cidr, psk=psk,
     )
+    return _download(content, f"{label}.conf", "text/plain")

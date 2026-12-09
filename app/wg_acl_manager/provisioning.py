@@ -67,11 +67,26 @@ def validate_wg_pubkey(pubkey: str):
     return pubkey if len(raw) == 32 else None
 
 
+def validate_wg_psk(psk: str):
+    """PresharedKey hat dasselbe Format wie ein Public Key (Base64, 32 Byte).
+    Leere Eingabe = kein PSK (None), ungueltige Eingabe = False."""
+    psk = (psk or "").strip()
+    if not psk:
+        return None
+    return validate_wg_pubkey(psk) or False
+
+
+SECRET_NOTE = (
+    "ACHTUNG: Diese Datei enthaelt einen geheimen PresharedKey. Nach dem "
+    "Ausfuehren/Importieren loeschen und nicht weitergeben."
+)
+
+
 LINUX_SCRIPT_TEMPLATE = """#!/bin/bash
 set -e
 
 ### Automatisch erzeugt von wg-acl-manager - Client: @@LABEL@@ (@@IP@@) ###
-
+@@SECRET_NOTE@@
 echo "=== Tunnel-IP fuer diesen Server: @@IP@@/24 (Label: @@LABEL@@) ==="
 
 ### 1) WireGuard-Tools installieren, falls nicht vorhanden ###
@@ -121,7 +136,7 @@ ListenPort = 51820
 
 [Peer]
 PublicKey = @@HUB_PUBKEY@@
-Endpoint = @@HUB_ENDPOINT@@
+@@PSK_LINE@@Endpoint = @@HUB_ENDPOINT@@
 AllowedIPs = @@NETWORK_CIDR@@
 PersistentKeepalive = 25
 EOF
@@ -160,7 +175,7 @@ fi
 
 WINDOWS_SCRIPT_TEMPLATE = """# setup-wg-client.ps1
 # Automatisch erzeugt von wg-acl-manager - Client: @@LABEL@@ (@@IP@@)
-# Nutzung (PowerShell als Administrator): .\\setup-wg-client.ps1
+@@SECRET_NOTE@@# Nutzung (PowerShell als Administrator): .\\setup-wg-client.ps1
 
 $WgExe = "C:\\Program Files\\WireGuard\\wg.exe"
 $WireGuardExe = "C:\\Program Files\\WireGuard\\wireguard.exe"
@@ -211,7 +226,7 @@ Address = $TunnelIP/32
 
 [Peer]
 PublicKey = $HubPubKey
-Endpoint = $HubEndpoint
+@@PSK_LINE@@Endpoint = $HubEndpoint
 AllowedIPs = $NetworkCidr
 PersistentKeepalive = 25
 "@
@@ -247,11 +262,11 @@ Write-Host "heruntergeladen werden.)"
 
 MIKROTIK_SCRIPT_TEMPLATE = """# MikroTik WireGuard Setup
 # Automatisch erzeugt von wg-acl-manager - Client: @@LABEL@@ (@@IP@@)
-# Im RouterOS-Terminal (Winbox oder SSH) als Ganzes einfuegen.
+@@SECRET_NOTE@@# Im RouterOS-Terminal (Winbox oder SSH) als Ganzes einfuegen.
 
 /interface/wireguard/add name=wg-client listen-port=51820
 /ip/address/add address=@@IP@@/24 interface=wg-client
-/interface/wireguard/peers/add interface=wg-client public-key="@@HUB_PUBKEY@@" endpoint-address=@@HUB_ENDPOINT_HOST@@ endpoint-port=@@HUB_ENDPOINT_PORT@@ allowed-address=@@NETWORK_CIDR@@ persistent-keepalive=25s
+/interface/wireguard/peers/add interface=wg-client public-key="@@HUB_PUBKEY@@" endpoint-address=@@HUB_ENDPOINT_HOST@@ endpoint-port=@@HUB_ENDPOINT_PORT@@ allowed-address=@@NETWORK_CIDR@@ persistent-keepalive=25s@@PSK_ATTR@@
 
 # Firewall: WireGuard-Handshake von aussen erlauben
 /ip/firewall/filter/add chain=input protocol=udp dst-port=51820 action=accept place-before=0 comment="WireGuard @@LABEL@@"
@@ -285,13 +300,27 @@ MIKROTIK_NETWORK_BLOCK = """
 """
 
 
+def _psk_values(psk, comment="#"):
+    """Platzhalter-Werte fuer einen optionalen PresharedKey: Config-Zeile,
+    RouterOS-Attribut und Warnhinweis im Dateikopf (leer ohne PSK). psk muss
+    bereits per validate_wg_psk() geprueft sein (Base64 - kein Zeichen, das in
+    Bash, PowerShell-Here-Strings oder RouterOS-Strings stoert)."""
+    if not psk:
+        return {"PSK_LINE": "", "PSK_ATTR": "", "SECRET_NOTE": ""}
+    return {
+        "PSK_LINE": f"PresharedKey = {psk}\n",
+        "PSK_ATTR": f' preshared-key="{psk}"',
+        "SECRET_NOTE": f"{comment} {SECRET_NOTE}\n",
+    }
+
+
 def _fill_template(template: str, **values) -> str:
     for key, val in values.items():
         template = template.replace(f"@@{key}@@", val)
     return template
 
 
-def render_linux_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, syslog_host):
+def render_linux_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, syslog_host, psk=None):
     syslog_block = ""
     if syslog_host:
         syslog_block = _fill_template(
@@ -309,10 +338,11 @@ def render_linux_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, syslo
         HUB_ENDPOINT=hub_endpoint,
         NETWORK_CIDR=network_cidr,
         SYSLOG_BLOCK=syslog_block,
+        **_psk_values(psk),
     )
 
 
-def render_windows_script(label, ip, hub_pubkey, hub_endpoint, network_cidr):
+def render_windows_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, psk=None):
     return _fill_template(
         WINDOWS_SCRIPT_TEMPLATE,
         LABEL=label,
@@ -320,6 +350,7 @@ def render_windows_script(label, ip, hub_pubkey, hub_endpoint, network_cidr):
         HUB_PUBKEY=hub_pubkey,
         HUB_ENDPOINT=hub_endpoint,
         NETWORK_CIDR=network_cidr,
+        **_psk_values(psk),
     )
 
 
@@ -418,20 +449,20 @@ UBUNTU_DESKTOP_CONFIG_TEMPLATE = """# @@LABEL@@.conf - fuer Ubuntu Desktop
 # durch deinen lokal erzeugten privaten Schluessel ersetzen (die Datei mit
 # einem Texteditor oeffnen), oder ihn nach dem Import in den
 # VPN-Verbindungseinstellungen von Ubuntu manuell eintragen.
-
+@@SECRET_NOTE@@
 [Interface]
 PrivateKey = <HIER_DEINEN_PRIVATEN_SCHLUESSEL_EINTRAGEN>
 Address = @@IP@@/24
 
 [Peer]
 PublicKey = @@HUB_PUBKEY@@
-Endpoint = @@HUB_ENDPOINT@@
+@@PSK_LINE@@Endpoint = @@HUB_ENDPOINT@@
 AllowedIPs = @@NETWORK_CIDR@@
 PersistentKeepalive = 25
 """
 
 
-def render_ubuntu_desktop_config(label, ip, hub_pubkey, hub_endpoint, network_cidr):
+def render_ubuntu_desktop_config(label, ip, hub_pubkey, hub_endpoint, network_cidr, psk=None):
     return _fill_template(
         UBUNTU_DESKTOP_CONFIG_TEMPLATE,
         LABEL=label,
@@ -439,10 +470,12 @@ def render_ubuntu_desktop_config(label, ip, hub_pubkey, hub_endpoint, network_ci
         HUB_PUBKEY=hub_pubkey,
         HUB_ENDPOINT=hub_endpoint,
         NETWORK_CIDR=network_cidr,
+        **_psk_values(psk),
     )
 
 
-def render_mikrotik_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, syslog_host, managed_networks=None):
+def render_mikrotik_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, syslog_host, managed_networks=None,
+                           psk=None):
     endpoint_host, _, endpoint_port = hub_endpoint.rpartition(":")
     syslog_block = ""
     if syslog_host:
@@ -467,10 +500,11 @@ def render_mikrotik_script(label, ip, hub_pubkey, hub_endpoint, network_cidr, sy
         NETWORK_CIDR=network_cidr,
         SYSLOG_BLOCK=syslog_block,
         NETWORKS_BLOCK=networks_block,
+        **_psk_values(psk),
     )
 
 
-def register_peer_on_target(pubkey: str, ip: str, label: str, extra_networks=None):
+def register_peer_on_target(pubkey: str, ip: str, label: str, extra_networks=None, psk=None):
     """Registriert einen neuen Peer live UND persistent auf dem Ziel-Server.
 
     Fuegt den Peer per "wg set" sofort hinzu (wirkt ohne Neustart) und haengt
@@ -487,16 +521,36 @@ def register_peer_on_target(pubkey: str, ip: str, label: str, extra_networks=Non
     aufgenommen - ohne das wuerde der Server Pakete an dieses Netz gar nicht
     erst zu diesem Peer routen, egal welche ACL-Regeln in dieser App dafuer
     bestehen.
+
+    psk: optionaler, per validate_wg_psk() geprufter PresharedKey. "wg set"
+    erwartet ihn als Dateipfad - dafuer eine mktemp-Datei (Rechte 600), die
+    per trap auch bei einem Fehler wieder geloescht wird. Das Script selbst
+    geht per stdin an bash (siehe wireguard.run_on_target()), der PSK steht
+    also nie in einer Prozess-Argumentliste. Er wird zusaetzlich in den
+    [Peer]-Block der Server-Config geschrieben (wg0.conf ist bereits 600,
+    enthaelt ohnehin den privaten Server-Schluessel) und von dieser App
+    nirgends gespeichert.
     """
     iface = config.TARGET_WG_INTERFACE
     allowed_ips = ",".join([f"{ip}/32", *(extra_networks or [])])
+    if psk:
+        psk_setup = (
+            'PSKFILE=$(mktemp)\n'
+            'trap \'rm -f "$PSKFILE"\' EXIT\n'
+            f"printf '%s\\n' '{psk}' > \"$PSKFILE\"\n"
+        )
+        psk_arg = ' preshared-key "$PSKFILE"'
+        psk_conf_line = f"PresharedKey = {psk}\\n"
+    else:
+        psk_setup = psk_arg = psk_conf_line = ""
     script = (
         "set -e\n"
-        f"wg set {iface} peer {pubkey} allowed-ips {allowed_ips}\n"
+        f"{psk_setup}"
+        f"wg set {iface} peer {pubkey}{psk_arg} allowed-ips {allowed_ips}\n"
         f"{wireguard.route_replace_lines(allowed_ips, iface)}\n"
         f'CONF=/etc/wireguard/{iface}.conf\n'
         f'if ! grep -qF "{pubkey}" "$CONF" 2>/dev/null; then\n'
-        f'  printf "\\n[Peer]\\n#{label}\\nPublicKey = {pubkey}\\nAllowedIPs = {allowed_ips}\\n" >> "$CONF"\n'
+        f'  printf "\\n[Peer]\\n#{label}\\nPublicKey = {pubkey}\\n{psk_conf_line}AllowedIPs = {allowed_ips}\\n" >> "$CONF"\n'
         f'  echo "Peer dauerhaft in $CONF eingetragen."\n'
         f"else\n"
         f'  echo "Peer war bereits in $CONF eingetragen - nicht dupliziert."\n'

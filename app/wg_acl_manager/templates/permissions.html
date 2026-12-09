@@ -10,6 +10,7 @@
             <div class="perm-card-title">
                 <strong>{{ client.label }}</strong>
                 <form method="post" action="{{ url_for('set_client_wg_ip', client_id=client.id) }}" class="inline-form wg-ip-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="text" name="wg_ip" value="{{ client.wg_ip }}" class="mono wg-ip-input" title="Tunnel-IP">
                     <button type="submit" class="btn btn-tiny" title="Tunnel-IP aendern (baut die Firewall-Chain unter der neuen IP neu auf)">&check;</button>
                 </form>
@@ -27,6 +28,7 @@
             </div>
             <div class="perm-card-actions">
                 <form method="post" action="{{ url_for('set_client_kind', client_id=client.id) }}" class="inline-form kind-form" title="Kategorie (Organisation der WG-Verbindung)">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <select name="kind" onchange="this.form.submit()">
                         <option value="client" {% if client.kind == "client" %}selected{% endif %}>Client</option>
                         <option value="router" {% if client.kind == "router" %}selected{% endif %}>MikroTik-Router</option>
@@ -34,6 +36,7 @@
                     </select>
                 </form>
                 <form method="post" action="{{ url_for('set_client_system', client_id=client.id) }}" class="inline-form kind-form" title="System (Art der WG-Konfiguration)">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <select name="system" onchange="this.form.submit()">
                         <option value="" {% if not client.system %}selected{% endif %}>System?</option>
                         <option value="linux" {% if client.system == "linux" %}selected{% endif %}>Linux</option>
@@ -42,15 +45,18 @@
                     </select>
                 </form>
                 <form method="post" action="{{ url_for('toggle_client', client_id=client.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-small">
                         {{ "Einschraenkung deaktivieren" if client.restricted else "Einschraenkung aktivieren" }}
                     </button>
                 </form>
                 <form method="post" action="{{ url_for('apply_single', client_id=client.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-small btn-primary">Anwenden</button>
                 </form>
                 <form method="post" action="{{ url_for('delete_client', client_id=client.id) }}"
                       onsubmit="return confirm('Client {{ client.label }} wirklich entfernen? Firewall-Regeln werden zurueckgebaut.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-small btn-danger">Entfernen</button>
                 </form>
             </div>
@@ -64,6 +70,7 @@
     <div class="panel-header">
         <h2>Berechtigungen</h2>
         <form method="post" action="{{ url_for('apply_all') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-primary">Alle anwenden</button>
         </form>
     </div>
@@ -139,6 +146,7 @@
         Client verwalten.
     </p>
     <form method="post" action="{{ url_for('set_full_access_targets') }}" id="permissions-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="permissions-columns">
             <div class="permissions-source">
                 <label for="source-client">Peer (Quelle)</label>
@@ -201,6 +209,7 @@
 <section class="panel">
     <h2>Neuen Client hinzufuegen</h2>
     <form method="post" action="{{ url_for('add_client') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="wg_ip" placeholder="WG-Tunnel-IP, z.B. 10.250.0.210" required>
         <input type="text" name="label" placeholder="Bezeichnung, z.B. Mitarbeiter Max" required>
         <label class="checkbox-label"><input type="checkbox" name="restricted" checked> Eingeschraenkt</label>
@@ -239,6 +248,7 @@
         Zugriffsrechte unter "Wartung" &rarr; "Firewall-Regeln (Ist-Zustand)".
     </p>
     <form method="post" action="{{ url_for('import_peers') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn">Peers importieren</button>
     </form>
 </section>

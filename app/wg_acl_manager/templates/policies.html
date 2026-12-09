@@ -32,6 +32,7 @@
                 <td>
                     <form method="post" action="{{ url_for('delete_policy', policy_id=p.id) }}"
                           onsubmit="return confirm('Freigabe {{ p.name }} wirklich loeschen?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
                     </form>
                 </td>
@@ -46,6 +47,7 @@
     <p class="muted small">Zuerst unter "Gruppen" Quell- und Zielgruppe anlegen und Clients zuordnen.</p>
     {% else %}
     <form method="post" action="{{ url_for('add_policy') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Name, z.B. FreeIPA-Zugriff" required>
         <select name="src_tag_id" required>
             <option value="">— Quellgruppe —</option>
@@ -83,11 +85,13 @@
             {% if not g.is_builtin %}
             <form method="post" action="{{ url_for('delete_service_group', group_id=g.id) }}"
                   onsubmit="return confirm('Dienstgruppe {{ g.name }} wirklich loeschen?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
             </form>
             {% endif %}
         </div>
         <form method="post" action="{{ url_for('set_service_group_members', group_id=g.id) }}" class="tag-members">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% set my_ids = member_ids_by_group.get(g.id, []) %}
             {% for s in all_services %}
             <label class="checkbox-label tag-member-checkbox">
@@ -103,6 +107,7 @@
 
     <h3>Neue Dienstgruppe</h3>
     <form method="post" action="{{ url_for('add_service_group') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Name, z.B. Monitoring" required>
         <button type="submit" class="btn btn-primary">Anlegen</button>
     </form>
