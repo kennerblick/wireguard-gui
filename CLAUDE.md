@@ -196,7 +196,6 @@ Kanten zum Zielgruppen-Knoten.
   Render-Kontext) und `acl.build_rules_context()`.
 - Der Ist-Zustand der Firewall (Wartungsseite) interpretiert nur einfache
   `-s/-d/-p/--dport`-Regeln; Regeln mit `!` oder `-m` bleiben bewusst Rohtext.
-- `LEGACY_*`-Env-Namen werden als Legacy-Fallback für `WG_SERVER_*` gelesen.
 
 ## Bekannte Lücken
 

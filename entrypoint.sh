@@ -22,11 +22,9 @@ mkdir -p /data/wg /data/ssh
 chmod 700 /data/wg /data/ssh
 
 CONTAINER_WG_IP="${CONTAINER_WG_IP:-10.250.0.250}"
-# WG_SERVER_* sind die aktuellen Variablennamen; LEGACY_* wird noch als
-# Fallback akzeptiert, damit bestehende .env-Dateien weiter funktionieren.
-WG_SERVER_TUNNEL_IP="${WG_SERVER_TUNNEL_IP:-${LEGACY_WG_IP:-10.250.0.1}}"
-WG_SERVER_PUBKEY="${WG_SERVER_PUBKEY:-${LEGACY_PUBKEY:-}}"
-WG_SERVER_ENDPOINT="${WG_SERVER_ENDPOINT:-${LEGACY_ENDPOINT:-}}"
+WG_SERVER_TUNNEL_IP="${WG_SERVER_TUNNEL_IP:-10.250.0.1}"
+WG_SERVER_PUBKEY="${WG_SERVER_PUBKEY:-}"
+WG_SERVER_ENDPOINT="${WG_SERVER_ENDPOINT:-}"
 
 ### 1) WireGuard-Schluesselpaar erzeugen (nur beim allerersten Start) ###
 if [ ! -f /data/wg/privatekey ]; then
