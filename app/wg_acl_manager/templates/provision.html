@@ -7,6 +7,10 @@
         Der private Schlüssel wird <strong>nur lokal auf dem neuen Gerät
         erzeugt und verlässt es nie</strong> - erst der Public Key aus der
         heruntergeladenen Anleitung wird hier zur Registrierung eingetragen.
+        Optional erzeugt dein Browser zusaetzlich einen zufaelligen
+        <strong>PresharedKey</strong> (eigener je Peer), der in Anleitung und
+        Server-Config landet, aber von dieser App nicht gespeichert wird.
+        Heruntergeladene Dateien mit PSK nach dem Einrichten loeschen.
     </p>
     {% if ip_error %}
     <p class="error-text">{{ ip_error }}</p>
@@ -32,6 +36,9 @@
             <option value="ubuntu-desktop">Ubuntu Desktop (Public Key zuerst)</option>
         </select>
         <input type="text" id="p-networks" name="networks" placeholder="Verwaltete Netze, z.B. 192.168.88.0/24 (mehrere durch Komma getrennt)">
+        <label class="checkbox-label" title="Eigener, zufaelliger PresharedKey fuer diesen Peer - zusaetzliche Schutzschicht (u.a. gegen spaetere Entschluesselung mitgeschnittenen Verkehrs).">
+            <input type="checkbox" id="p-psk" checked> PresharedKey verwenden
+        </label>
         <input type="text" id="p-desktop-pubkey" placeholder="Public Key, z.B. von 'wg genkey | tee privatekey | wg pubkey'" class="mono" style="display: none;">
         <button type="button" id="p-download-btn" class="btn btn-primary" onclick="downloadScript()">Anleitung herunterladen</button>
         <button type="button" id="p-desktop-btn" class="btn btn-primary" style="display: none;" onclick="submitDesktopConfig()">Config herunterladen &amp; registrieren</button>
@@ -47,25 +54,53 @@
     </p>
 
     <form id="register-form" method="post" action="{{ url_for('provision_register') }}" class="inline-form" style="display: none;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="label" id="r-label">
         <input type="hidden" name="ip" id="r-ip">
         <input type="hidden" name="platform" id="r-platform">
         <input type="hidden" name="kind" value="{{ kind }}">
         <input type="hidden" name="networks" id="r-networks">
+        <input type="hidden" name="psk" id="r-psk">
         <input type="text" name="pubkey" placeholder="Public Key aus der Anleitung" required class="mono">
         <button type="submit" class="btn btn-primary">Registrieren</button>
     </form>
 
     <form id="desktop-form" method="post" action="{{ url_for('provision_desktop_config') }}" style="display: none;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="label" id="d-label">
         <input type="hidden" name="ip" id="d-ip">
         <input type="hidden" name="pubkey" id="d-pubkey">
+        <input type="hidden" name="psk" id="d-psk">
+    </form>
+
+    <form id="script-form" method="post" action="{{ url_for('provision_script') }}" style="display: none;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="label" id="s-label">
+        <input type="hidden" name="ip" id="s-ip">
+        <input type="hidden" name="platform" id="s-platform">
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <input type="hidden" name="networks" id="s-networks">
+        <input type="hidden" name="psk" id="s-psk">
     </form>
 </section>
 
 <script>
 (function () {
     "use strict";
+    // Zufaelliger 32-Byte-PresharedKey (CSPRNG des Browsers), Base64 wie
+    // "wg genpsk". Leerer String, wenn die Checkbox aus ist.
+    function newPsk() {
+        if (!document.getElementById("p-psk").checked) {
+            return "";
+        }
+        var bytes = new Uint8Array(32);
+        window.crypto.getRandomValues(bytes);
+        var bin = "";
+        for (var i = 0; i < bytes.length; i++) {
+            bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin);
+    }
     window.togglePlatform = function () {
         var platform = document.getElementById("p-platform").value;
         var mikrotik = platform === "mikrotik";
@@ -88,12 +123,17 @@
             alert("Bitte Name und IP ausfuellen.");
             return;
         }
-        var params = new URLSearchParams({
-            label: label, ip: ip, platform: platform,
-            kind: "{{ kind }}", networks: networks,
-        });
-        window.location = "{{ url_for('provision_script') }}?" + params.toString();
+        // Jeder Download bekommt einen neuen PSK; Schritt 2 registriert den
+        // zuletzt heruntergeladenen. Uebertragung nur im POST-Body (keine URL).
+        var psk = newPsk();
+        document.getElementById("s-label").value = label;
+        document.getElementById("s-ip").value = ip;
+        document.getElementById("s-platform").value = platform;
+        document.getElementById("s-networks").value = networks;
+        document.getElementById("s-psk").value = psk;
+        document.getElementById("script-form").submit();
 
+        document.getElementById("r-psk").value = psk;
         document.getElementById("r-label").value = label;
         document.getElementById("r-ip").value = ip;
         document.getElementById("r-platform").value = platform;
@@ -111,6 +151,7 @@
         document.getElementById("d-label").value = label;
         document.getElementById("d-ip").value = ip;
         document.getElementById("d-pubkey").value = pubkey;
+        document.getElementById("d-psk").value = newPsk();
         document.getElementById("desktop-form").submit();
     };
     togglePlatform();

@@ -6,6 +6,7 @@
         <h2>Verwaiste iptables-Chains</h2>
         <form method="post" action="{{ url_for('cleanup_orphaned_chains') }}"
               onsubmit="return confirm('Alle verwaisten WGACL_-Chains auf dem Zielserver entfernen?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-primary" {% if not orphaned %}disabled{% endif %}>
                 Verwaiste Chains bereinigen
             </button>

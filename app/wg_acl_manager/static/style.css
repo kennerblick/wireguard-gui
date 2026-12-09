@@ -153,6 +153,7 @@ th { color: #a0aec0; font-weight: 500; }
 .badge-router { background: #285e61; color: #81e6d9; }
 .badge-count { background: #2d3748; color: #a0aec0; margin-left: 0.5rem; }
 .badge-system { background: #44337a; color: #d6bcfa; }
+.badge-psk { background: #22543d; color: #c6f6d5; }
 
 .status-group, .perm-group {
     border: 1px solid #2d3748;

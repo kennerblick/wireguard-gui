@@ -17,6 +17,7 @@
                 <td>
                     {% if not s.is_builtin %}
                     <form method="post" action="{{ url_for('delete_service', service_id=s.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-tiny btn-danger">Loeschen</button>
                     </form>
                     {% endif %}
@@ -30,6 +31,7 @@
 <section class="panel">
     <h2>Neuen Dienst hinzufuegen</h2>
     <form method="post" action="{{ url_for('add_service') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Name, z.B. Grafana" required>
         <select name="protocol" required>
             <option value="tcp">TCP</option>

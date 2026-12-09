@@ -28,8 +28,10 @@ from . import config
 
 app = Flask(__name__)
 app.secret_key = config.FLASK_SECRET
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
 
 from . import auth  # noqa: E402,F401  (registriert before_request)
+from . import csrf  # noqa: E402,F401  (CSRF-Pruefung nach der Anmeldung)
 from . import db  # noqa: E402,F401  (registriert teardown_appcontext)
 from . import routes  # noqa: E402,F401  (registriert alle @app.route(...))
 

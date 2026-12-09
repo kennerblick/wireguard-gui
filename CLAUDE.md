@@ -61,6 +61,7 @@ Routen-Module dort eintragen). Fachlogik:
 |---|---|
 | `config.py` | alle Env-Werte, Regexe, `BUILTIN_SERVICES`, `BUILTIN_SERVICE_GROUPS` |
 | `db.py` | Verbindung, Schema, `run_migrations()` |
+| `auth.py`, `csrf.py` | Basic-Auth bzw. CSRF-Prüfung (beide `before_request`) |
 | `wireguard.py` | `run_on_target()`, WG-Status/-Config lesen, `peer_own_ip()`, AllowedIPs setzen |
 | `firewall.py` | Hook-Erkennung, `build_apply_script()`/`build_remove_script()`, Ist-Zustand parsen |
 | `acl.py` | DB-Regeln → Firewall (`apply_client()`, `apply_clients()`), Import, Netzplan-Daten |
@@ -95,6 +96,13 @@ würden Antworten in der Chain des antwortenden Peers verworfen. Die Positionen
 nicht ändern, sonst verdrängt ein später angewendeter Client die Regel.
 Portbereiche werden als `"start-end"` gespeichert und erst im Script zu
 `start:end`.
+
+**Geheimnisse:** Server-Config und `wg show … dump` werden nur über
+`wireguard.config_without_secrets_command()` bzw. `dump_without_secrets_command()`
+gelesen - `PrivateKey`/`PresharedKey` werden schon auf dem Server entfernt
+(Dump-Feld 2 wird zu `on`/`off` → `has_psk`). Nie wieder `cat …/wg0.conf`
+oder einen ungefilterten Dump einführen. `run_on_target()` übergibt Scripts in
+beiden Modi per stdin (`bash -s`), nie als Argument (Prozessliste).
 
 Eingaben, die ins Script fließen, werden vorher validiert
 (`validate_dest_ip()`, Protokoll-Whitelist, Namens-Regexe in `config.py`).
@@ -185,6 +193,28 @@ Kanten zum Zielgruppen-Knoten.
   immer `kind="client"`, Tag `linux`.
 - Werden verwaltete Netze angegeben, wird `kind` automatisch auf `router`
   gesetzt. Plattform-Tags kommen aus `config.PROVISION_PLATFORM_TAGS`.
+- **PresharedKey:** pro Peer, im Browser erzeugt (`provision.html`,
+  `crypto.getRandomValues`), deshalb ist Schritt 1 (`/provision/script`) ein
+  POST - ein PSK darf nie in eine URL. Geprüft mit `validate_wg_psk()`
+  (leer = kein PSK), in die Vorlagen über `_psk_values()`
+  (`@@PSK_LINE@@`, `@@PSK_ATTR@@` für RouterOS, `@@SECRET_NOTE@@`),
+  auf dem Server per mktemp-Datei + `wg set … preshared-key` und als
+  `PresharedKey`-Zeile im `[Peer]`-Block. Nie in DB, Log, Flash oder URL;
+  Downloads tragen `Cache-Control: no-store`. Kein globaler PSK für alle
+  Peers (ein kompromittiertes Gerät gäbe sonst alle preis). Rotation und
+  Nachrüsten sind noch offen (geplant: pro Peer mit Rückfall-Wächter auf dem
+  Hub, weil WireGuard kein Übergangsfenster mit zwei PSKs kennt).
+
+### CSRF
+
+`csrf.py` prüft bei jedem POST das Feld `csrf_token` (oder Header
+`X-CSRF-Token`) gegen die Session; ohne gültiges Token gibt es 400. **Jedes
+neue POST-Formular braucht** `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">`.
+`csrf_token` ist ein Jinja-Global (nicht Context-Processor), damit es auch in
+importierten Makros funktioniert. In Tests: Token per
+`client.session_transaction()` unter `csrf.SESSION_KEY` setzen (siehe
+`tests/test_psk_security.py`). `FLASK_SECRET` leer/Platzhalter → zufälliger
+Wert pro Start.
 
 ### Sonstiges, das man leicht falsch macht
 
@@ -199,6 +229,7 @@ Kanten zum Zielgruppen-Knoten.
 
 ## Bekannte Lücken
 
-1. Kein CSRF-Schutz (reine POST-Forms, nur Basic-Auth).
-2. `run_on_target()` ohne Retry/Backoff.
-3. Basic-Auth ohne Rate-Limiting/Lockout.
+1. `run_on_target()` ohne Retry/Backoff.
+2. Basic-Auth ohne Rate-Limiting/Lockout; die App selbst spricht kein TLS
+   (Reverse-Proxy nötig, sobald PSKs oder Zugangsdaten übers Netz gehen).
+3. PSK nachrüsten/rotieren für bestehende Peers fehlt noch.

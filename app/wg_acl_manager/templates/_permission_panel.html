@@ -12,6 +12,7 @@
         <span class="badge badge-warn">Kategorie ist nicht "MikroTik-Router" - nur Leeren moeglich</span>
         {% endif %}
         <form method="post" action="{{ url_for('set_client_networks', client_id=client.id) }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ redirect_to }}">
             <input type="text" name="networks" class="mono"
                    value="{{ my_networks | map(attribute='cidr') | join(', ') }}"
@@ -52,6 +53,7 @@
                 </td>
                 <td>
                     <form method="post" action="{{ url_for('delete_rule', rule_id=rule.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="next" value="{{ redirect_to }}">
                         <button type="submit" class="btn btn-tiny btn-danger" title="Regel entfernen">&times;</button>
                     </form>
@@ -63,6 +65,7 @@
             <tr class="rule-add-row">
                 <td colspan="4">
                     <form method="post" action="{{ url_for('add_rule') }}" class="rule-add-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="client_id" value="{{ client.id }}">
                         <input type="hidden" name="next" value="{{ redirect_to }}">
                         <input type="text" name="dest_ip" class="mono" placeholder="Ziel-IP / CIDR / 'any'" list="known-destinations">

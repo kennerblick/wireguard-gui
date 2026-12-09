@@ -311,6 +311,12 @@ iptables-Grundkonfiguration.
     geänderte Gruppen-Mitgliedschaften wirken wie bei Gruppen-Regeln erst
     nach erneutem "Anwenden". In der Client-Karte erscheinen geerbte
     Freigaben als Badge, im Netzplan als Kante zur Zielgruppe.
+13. **PresharedKey**: Bei "Client bereitstellen" ist "PresharedKey
+    verwenden" standardmäßig an. Für Linux, Windows, MikroTik und Ubuntu
+    Desktop landet der PSK in Skript bzw. Config und wird bei der
+    Registrierung auf dem Server gesetzt. Das Dashboard zeigt je Peer ein
+    "PSK"-Badge, wenn auf dem Server ein PSK gesetzt ist. Nachrüsten und
+    Wechseln des PSK für bestehende Peers ist noch nicht umgesetzt.
 
 **Peer-Namen im Dashboard/Netzplan:** Die Spalte "Name" im WireGuard-Status
 sowie die Beschriftungen im Netzplan werden aus der WireGuard-Config des
@@ -386,8 +392,19 @@ empfehlenswert.
   `cap_add: NET_ADMIN` und hat damit vollen Zugriff auf die Host-Netzwerk-
   konfiguration (nicht nur auf seine eigenen `WGACL_*`-Chains). `ADMIN_USER`/
   `ADMIN_PASSWORD` sind hier praktisch Pflicht, nicht nur "empfohlen".
-- `FLASK_SECRET` unbedingt individuell setzen (nicht den Default aus
-  `.env.example` übernehmen).
+- `FLASK_SECRET` individuell setzen. Ist es leer oder ein bekannter
+  Platzhalter, nutzt die App einen zufälligen Wert pro Start.
+- **CSRF-Schutz:** Jedes Formular trägt ein Token, das zur Sitzung passen
+  muss. Eine fremde Webseite kann deshalb keine Aktionen in der App
+  auslösen, auch wenn der Browser bereits per Basic-Auth angemeldet ist.
+- **HTTPS:** Die App selbst spricht nur HTTP. Werden PresharedKeys genutzt
+  (siehe unten) oder ist der Port über den lokalen Rechner hinaus erreichbar,
+  einen Reverse-Proxy mit TLS davorsetzen - sonst gehen Basic-Auth-Daten und
+  PSKs im Klartext über das Netz.
+- **Schlüssel des Servers bleiben auf dem Server:** Beim Lesen von
+  `wg0.conf` und `wg show … dump` filtert die App `PrivateKey`- und
+  `PresharedKey`-Werte schon auf dem Zielserver heraus; sie erreichen den
+  Container nie.
 - Die Web-UI hat standardmäßig **keine Authentifizierung** - nur für den
   lokalen Rechner/vertrauenswürdiges Netz gedacht. Sobald der Port darüber
   hinaus erreichbar ist, `ADMIN_USER`/`ADMIN_PASSWORD` in `.env` setzen -
@@ -403,6 +420,16 @@ empfehlenswert.
   Public Key und Endpoint des Servers, aber **keinen** privaten Schlüssel
   der App oder anderer Peers - der private Schlüssel des neuen Clients wird
   ausschließlich lokal auf dessen eigenem Gerät erzeugt.
+- **PresharedKey (PSK):** Standardmäßig bekommt jeder neu bereitgestellte
+  Peer einen eigenen, zufälligen PSK. Er wird im Browser erzeugt
+  (`crypto.getRandomValues`), nur per POST übertragen (nie in einer URL),
+  in die Anleitung und die Server-Config geschrieben und von der App
+  **nicht gespeichert**. Heruntergeladene Dateien mit PSK enthalten einen
+  Warnhinweis und sollten nach dem Einrichten gelöscht werden. Bewusst kein
+  gemeinsamer PSK für alle Peers: ein kompromittiertes Gerät würde sonst
+  den PSK aller Verbindungen preisgeben. Hinweis: Bei einem verlorenen
+  Gerät hilft ein neuer PSK nicht (der Finder hat auch den privaten
+  Schlüssel) - dann den Peer entfernen.
 
 ## Troubleshooting
 
