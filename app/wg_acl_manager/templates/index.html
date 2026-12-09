@@ -70,7 +70,7 @@
                 </div>
                 <form method="dialog"><button type="submit" class="btn btn-tiny">&times; Schliessen</button></form>
             </div>
-            {{ perm_panel.panel(p.client, client_networks.get(p.client.id, []), rules_by_client, all_tags, services_flat, "index") }}
+            {{ perm_panel.panel(p.client, client_networks.get(p.client.id, []), rules_by_client, all_tags, services_flat, "index", policies_by_client) }}
         </dialog>
         {% endfor %}
         {% endif %}

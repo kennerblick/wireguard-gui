@@ -85,6 +85,27 @@ def init_db():
             created_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS service_groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL,
+            is_builtin INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS service_group_members (
+            group_id INTEGER NOT NULL REFERENCES service_groups(id) ON DELETE CASCADE,
+            service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+            PRIMARY KEY (group_id, service_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS policies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL,
+            src_tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+            dest_tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+            service_group_id INTEGER NOT NULL REFERENCES service_groups(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS apply_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             client_id INTEGER,
@@ -161,3 +182,24 @@ def run_migrations(db):
             "INSERT OR IGNORE INTO services (name, protocol, port, is_builtin) VALUES (?, ?, ?, 1)",
             (name, proto, port),
         )
+
+    # Standard-Dienstgruppen (config.BUILTIN_SERVICE_GROUPS): Mitglieder nur
+    # setzen, wenn die Gruppe in DIESEM Lauf neu angelegt wurde - sonst wuerde
+    # jeder Neustart in der UI entfernte Dienste wieder hinzufuegen. Die
+    # Tabellen selbst legt das CREATE TABLE IF NOT EXISTS oben auch in
+    # bestehenden Datenbanken an (keine ALTER-Migration noetig).
+    for group_name, service_names in config.BUILTIN_SERVICE_GROUPS:
+        cur = db.execute(
+            "INSERT OR IGNORE INTO service_groups (name, is_builtin) VALUES (?, 1)",
+            (group_name,),
+        )
+        if cur.rowcount != 1:
+            continue
+        for service_name in service_names:
+            db.execute(
+                """
+                INSERT OR IGNORE INTO service_group_members (group_id, service_id)
+                SELECT ?, id FROM services WHERE name = ?
+                """,
+                (cur.lastrowid, service_name),
+            )

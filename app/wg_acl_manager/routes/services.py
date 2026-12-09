@@ -69,8 +69,13 @@ def delete_service(service_id):
         flash("Standarddienste koennen nicht geloescht werden.", "error")
     elif service:
         in_use = db.execute("SELECT COUNT(*) c FROM rules WHERE service_id = ?", (service_id,)).fetchone()["c"]
+        in_groups = db.execute(
+            "SELECT COUNT(*) c FROM service_group_members WHERE service_id = ?", (service_id,)
+        ).fetchone()["c"]
         if in_use:
             flash(f"Dienst wird noch in {in_use} Regel(n) verwendet - erst dort entfernen.", "error")
+        elif in_groups:
+            flash(f"Dienst steckt noch in {in_groups} Dienstgruppe(n) - erst unter 'Freigaben' entfernen.", "error")
         else:
             db.execute("DELETE FROM services WHERE id = ?", (service_id,))
             db.commit()
