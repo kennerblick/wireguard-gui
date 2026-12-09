@@ -64,6 +64,7 @@ def index():
         unmatched=unmatched,
         client_networks=client_networks,
         rules_by_client=rules_ctx["rules_by_client"],
+        policies_by_client=rules_ctx["policies_by_client"],
         services_flat=rules_ctx["services_flat"],
         all_tags=rules_ctx["all_tags"],
         known_destinations=rules_ctx["known_destinations"],

@@ -88,6 +88,7 @@ def permissions():
         groups=groups,
         wg_server_ip=config.WG_SERVER_TUNNEL_IP,
         rules_by_client=rules_by_client,
+        policies_by_client=rules_ctx["policies_by_client"],
         services_flat=services_flat,
         wg_interface=config.TARGET_WG_INTERFACE,
         known_destinations=known_destinations,
