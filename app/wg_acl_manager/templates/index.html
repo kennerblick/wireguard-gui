@@ -2,6 +2,40 @@
 {% import "_permission_panel.html" as perm_panel %}
 {% block content %}
 
+{% if ha_status %}
+<section class="panel">
+    <h2>Redundanz</h2>
+    {% if ha_status.error %}
+    <p class="error-text">{{ ha_status.error }}</p>
+    {% else %}
+    <p class="muted small">
+        Knoten: <strong>{{ ha_status.node }}</strong> ({{ ha_status.role }})
+        &nbsp;|&nbsp;
+        Zustand:
+        {% if ha_status.is_master %}<span class="badge badge-ok">MASTER</span>
+        {% else %}<span class="badge badge-warn">{{ ha_status.state }}</span>{% endif %}
+        &nbsp;|&nbsp;
+        Partner (wg1):
+        {% if ha_status.peer_reachable %}<span class="badge badge-ok">erreichbar</span>
+        {% else %}<span class="badge badge-warn">nicht erreichbar</span>{% endif %}
+        &nbsp;|&nbsp;
+        Failover-IP:
+        {% if ha_status.failover_mine == 1 %}<span class="badge badge-ok">hier</span>
+        {% elif ha_status.failover_mine == 0 %}<span class="badge badge-warn">beim Partner</span>
+        {% else %}<span class="muted">unbekannt</span>{% endif %}
+        &nbsp;|&nbsp;
+        Letzter Sync zum Partner: {{ ha_status.sync_text }}
+        &nbsp;|&nbsp;
+        Stand: {{ ha_status.age_text }}
+    </p>
+    <p class="muted small">
+        Aenderungen erreichen den Partner mit dem naechsten Watchdog-Lauf
+        (alle 2 Minuten). Ein Failover davor verliert sie.
+    </p>
+    {% endif %}
+</section>
+{% endif %}
+
 <section class="panel">
     <h2>WireGuard-Status ({{ wg_interface }})</h2>
     {% if wg_error %}

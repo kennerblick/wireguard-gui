@@ -14,6 +14,7 @@ Geschaeftslogik in den uebrigen Modulen:
 - tags.py         - Gruppen ("alle MikroTiks" usw.)
 - provisioning.py - Setup-Skripte fuer neue Clients, Peer-Registrierung
 - psk_rotation.py - PSK nachruesten/rotieren mit Rueckfall-Waechter
+- ha.py           - Redundanz: Zustand des wg-ha-Verbunds anzeigen
 
 Cross-Modul-Aufrufe erfolgen als `from . import wireguard` und dann
 `wireguard.run_on_target(...)`, NICHT `from .wireguard import run_on_target`.
@@ -34,6 +35,7 @@ app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
 from . import auth  # noqa: E402,F401  (registriert before_request)
 from . import csrf  # noqa: E402,F401  (CSRF-Pruefung nach der Anmeldung)
 from . import db  # noqa: E402,F401  (registriert teardown_appcontext)
+from . import ha  # noqa: E402,F401  (HA-Status fuer alle Templates)
 from . import routes  # noqa: E402,F401  (registriert alle @app.route(...))
 
 

@@ -72,6 +72,7 @@ Routen-Module dort eintragen). Fachlogik:
 | `policies.py` | Dienstgruppen und Freigaben (siehe unten) |
 | `networks.py` | verwaltete Netze (LAN hinter einem Router) |
 | `provisioning.py` | Setup-Skripte für neue Peers, `register_peer_on_target()` |
+| `ha.py` | Redundanz: liest `/run/wg-ha/status.json` (wg-ha), Warnungen + Context-Processor `ha_status` |
 | `psk_rotation.py` | PSK nachrüsten/rotieren: Hub-Script mit Rückfall-Wächter, Client-Skripte |
 
 **Testbarkeits-Konvention (bei jeder Änderung einhalten):** Cross-Modul-
@@ -230,8 +231,28 @@ im selben Zustand. Eigenschaften, die erhalten bleiben müssen:
   Start im local-Modus (Container-Neustart tötet den Wächter).
 - „Hub umstellen“ läuft per `fetch` (JSON bei `X-Requested-With: fetch`),
   damit die Seite mit dem PSK im JS-Speicher offen bleibt und das
-  Client-Skript danach noch passt.
+  Client-Skript danach noch passt. Der Download läuft ebenfalls per
+  `fetch` (Fehler als Text/400), damit `beforeunload` nur warnt, wenn genau
+  eine Seite umgestellt ist. Ein PSK aus einem schon ausgeführten
+  Client-Skript kann eingefügt werden (nur im Browser, kein eigener Endpunkt).
+- `system` ist auch auf `/psk` setzbar (`psk_set_system`, eigene Route mit
+  festem Rücksprung statt `_redirect_next`).
 - Der Tunnel der App selbst (`CONTAINER_WG_IP`, ssh-Modus) ist ausgenommen.
+- Der Wächter handelt nur, solange auf dem Interface noch sein PSK aktiv ist
+  (sonst `verworfen`, nichts ändern) - wichtig für Failover und
+  `wg syncconf` im HA-Betrieb.
+
+### Redundanz (`ha.py`)
+
+HA-Verbund aus dem Repo `wireguard` (`ha/`): zwei Knoten, keepalived über
+den Link-Tunnel `wg1`, Failover-IP des Hosters, die App läuft nur auf dem
+MASTER; `wg-ha-watchdog` synchronisiert DB und `wg0.conf` alle 2 Minuten.
+Die App liest nur `status.json` (Mount `/run/wg-ha:ro` in dessen
+`docker-compose.ha.yml`) und zeigt Panel + Banner; sie startet keine
+Rollenwechsel und keinen Sync. Fehlt die Datei, ist `ha_status` `None`.
+Grenzwerte wie die Zabbix-Makros (`HA_STATUS_MAX_AGE` 300 s,
+`HA_SYNC_MAX_AGE` 600 s). Die App verwaltet weiterhin nur
+`TARGET_WG_INTERFACE`; `wg1`/`wgclient` nie anfassen.
 
 ### CSRF
 

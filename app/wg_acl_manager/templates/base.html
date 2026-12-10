@@ -21,6 +21,13 @@
         </div>
     </nav>
     <main>
+        {% if ha_status and ha_status.warnings %}
+            <div class="flash-container">
+                {% for warning in ha_status.warnings %}
+                    <div class="flash flash-error">Redundanz: {{ warning }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 <div class="flash-container">

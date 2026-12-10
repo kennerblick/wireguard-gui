@@ -5,6 +5,21 @@
     <h2>PSK {{ "rotieren" if peer and peer.has_psk else "nachruesten" }}: {{ client.label }} <span class="mono small">{{ client.wg_ip }}</span></h2>
     <p><a href="{{ url_for('psk_overview') }}">&larr; Zur Uebersicht</a></p>
 
+    <form method="post" action="{{ url_for('psk_set_system', client_id=client.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>System
+            <select name="system" onchange="this.form.submit()">
+                <option value="" {% if not client.system %}selected{% endif %}>unbekannt</option>
+                {% for key, name in systems.items() %}
+                <option value="{{ key }}" {% if client.system == key %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <span class="muted small">
+            {% if client.system in systems %}bestimmt das Client-Skript{% else %}ohne System gibt es nur eine Anleitung zum manuellen Eintragen{% endif %}
+        </span>
+    </form>
+
     {% if error %}
     <p class="error-text">{{ error }}</p>
     {% elif pending %}
@@ -14,12 +29,13 @@
         dahin kein Handshake mit dem neuen PSK gelingt. Ergebnis unter
         <a href="{{ url_for('psk_overview') }}">PSK</a>.
     </p>
-    {% else %}
     <p class="muted small">
-        Aktuell: {{ "PSK gesetzt" if peer.has_psk else "kein PSK" }}.
-        System: {{ client.system or "unbekannt" }}
-        {% if client.system not in ("linux", "windows", "mikrotik") %}(kein fertiges Skript, Anleitung zum manuellen Eintragen){% endif %}.
+        Seite geschlossen, bevor das Client-Skript heruntergeladen war? Dann
+        die Ruecknahme abwarten und neu beginnen - der PSK des Hubs ist nicht
+        mehr abrufbar.
     </p>
+    {% else %}
+    <p class="muted small">Aktuell: {{ "PSK gesetzt" if peer.has_psk else "kein PSK" }}.</p>
 
     <ol>
         <li>Frist waehlen. Beide Seiten muessen innerhalb dieser Zeit umgestellt sein.</li>
@@ -41,7 +57,23 @@
         <span class="muted small" id="psk-state"></span>
     </p>
 
-    <form method="post" action="{{ url_for('psk_client_script', client_id=client.id) }}" class="inline-form" onsubmit="return pskFill(this)">
+    <details>
+        <summary>Client-Skript schon ausgefuehrt, aber die Seite war zu?</summary>
+        <p class="muted small">
+            Den PSK aus dem heruntergeladenen Skript (Zeile mit dem neuen
+            PresharedKey) hier einfuegen und danach "Hub umstellen" - das
+            klappt nur, solange die Frist auf dem Client noch laeuft. Die
+            verbleibende Frist auf dem Client ist kuerzer als die hier
+            eingestellte; der Hub nimmt spaetestens nach seiner eigenen Frist
+            zurueck, der Client nach seiner.
+        </p>
+        <input type="text" id="psk-paste" class="mono" size="50" autocomplete="off" spellcheck="false"
+               placeholder="PresharedKey (44 Zeichen Base64)">
+        <button type="button" class="btn btn-tiny" onclick="pskAdopt()">Uebernehmen</button>
+    </details>
+
+    <form method="post" action="{{ url_for('psk_client_script', client_id=client.id) }}" class="inline-form"
+          onsubmit="return pskDownload(this)">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="psk">
         <input type="hidden" name="window">
@@ -67,6 +99,25 @@
 <script>
 (function () {
     var psk = "";
+    var scriptDone = false;
+    var hubDone = false;
+
+    function setState(text) {
+        var state = document.getElementById("psk-state");
+        if (state) {
+            state.textContent = text;
+        }
+    }
+
+    // Nur eine Seite umgestellt -> beim Schliessen warnen: der PSK existiert
+    // nur in dieser Seite.
+    window.addEventListener("beforeunload", function (e) {
+        if (scriptDone !== hubDone) {
+            e.preventDefault();
+            e.returnValue = "";
+        }
+    });
+
     window.pskRegenerate = function () {
         var bytes = new Uint8Array(32);
         window.crypto.getRandomValues(bytes);
@@ -75,16 +126,71 @@
             bin += String.fromCharCode(bytes[i]);
         }
         psk = btoa(bin);
-        var state = document.getElementById("psk-state");
-        if (state) {
-            state.textContent = "Neuer PSK erzeugt (" + new Date().toLocaleTimeString() + ").";
-        }
+        scriptDone = false;
+        setState("Neuer PSK erzeugt (" + new Date().toLocaleTimeString() + ").");
     };
+
+    window.pskAdopt = function () {
+        // Mitkopierte Anfuehrungszeichen/Leerzeichen entfernen ('...=' aus einem
+        // Shell-Befehl) - in einer WireGuard-Config sind sie ein Fehler.
+        var value = document.getElementById("psk-paste").value.trim().replace(/^['"]+|['"]+$/g, "").trim();
+        var valid = /^[A-Za-z0-9+\/]{43}=$/.test(value);
+        if (!valid) {
+            alert("Kein gueltiger PresharedKey (44 Zeichen Base64, endet auf '=').");
+            return;
+        }
+        psk = value;
+        scriptDone = true;  // Client ist laut Nutzer schon umgestellt
+        document.getElementById("psk-paste").value = "";
+        setState("PSK aus dem Client-Skript uebernommen - jetzt \"Hub umstellen\".");
+    };
+
     window.pskFill = function (form) {
         form.elements["psk"].value = psk;
         form.elements["window"].value = document.getElementById("psk-window").value;
         return true;
     };
+
+    // Download per fetch statt Formular-Navigation: sonst loest schon der
+    // Download die Schliessen-Warnung aus.
+    window.pskDownload = function (form) {
+        pskFill(form);
+        if (!window.fetch || !window.URL || !URL.createObjectURL) {
+            scriptDone = true;
+            return true;
+        }
+        fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: {"X-Requested-With": "fetch"},
+            credentials: "same-origin"
+        })
+            .then(function (r) {
+                var disposition = r.headers.get("Content-Disposition") || "";
+                var match = /filename="([^"]+)"/.exec(disposition);
+                if (!r.ok || !match) {
+                    return r.text().then(function (text) { throw new Error(text); });
+                }
+                return r.blob().then(function (blob) { return {blob: blob, name: match[1]}; });
+            })
+            .then(function (file) {
+                var url = URL.createObjectURL(file.blob);
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = file.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                scriptDone = true;
+                setState("Client-Skript heruntergeladen (" + file.name + ").");
+            })
+            .catch(function (err) {
+                setState("Download fehlgeschlagen: " + (err.message || "unbekannter Fehler").slice(0, 200));
+            });
+        return false;
+    };
+
     // Hub-Schritt per fetch: die Seite bleibt offen, damit das Client-Skript
     // danach noch mit demselben PSK heruntergeladen werden kann.
     window.pskStartHub = function (form, question) {
@@ -109,6 +215,7 @@
             if (!data.ok) {
                 button.disabled = false;
             } else {
+                hubDone = true;
                 document.getElementById("psk-regen").disabled = true;
             }
         }).catch(function () {
@@ -117,7 +224,10 @@
         });
         return false;
     };
-    pskRegenerate();
+
+    if (document.getElementById("psk-window")) {
+        pskRegenerate();
+    }
 })();
 </script>
 
