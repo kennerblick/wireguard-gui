@@ -315,8 +315,21 @@ iptables-Grundkonfiguration.
     verwenden" standardmäßig an. Für Linux, Windows, MikroTik und Ubuntu
     Desktop landet der PSK in Skript bzw. Config und wird bei der
     Registrierung auf dem Server gesetzt. Das Dashboard zeigt je Peer ein
-    "PSK"-Badge, wenn auf dem Server ein PSK gesetzt ist. Nachrüsten und
-    Wechseln des PSK für bestehende Peers ist noch nicht umgesetzt.
+    "PSK"-Badge, wenn auf dem Server ein PSK gesetzt ist.
+14. **PSK nachrüsten/rotieren**: Unter "PSK" (oder per Link in der
+    Dashboard-Zeile) bekommt ein bestehender Peer einen neuen PSK. Ablauf:
+    Frist wählen (5-60 Minuten, Standard 10), Client-Skript herunterladen
+    und auf dem Client ausführen, "Hub umstellen" klicken - Reihenfolge
+    egal, beides innerhalb der Frist. Beide Seiten warten auf einen
+    Handshake mit dem neuen PSK; kommt keiner, stellen beide den alten Wert
+    wieder her, der Tunnel bleibt also nie dauerhaft getrennt. Erst nach
+    der Bestätigung wird der PSK in die Server-Config geschrieben. Der
+    Tunnel braucht in der Frist etwas Verkehr (PersistentKeepalive genügt).
+    Fertige Skripte gibt es für Linux (wg-quick, `wg0`), Windows (von dieser
+    App eingerichteter Tunnel-Dienst; Fenster bis zum Ende offen lassen)
+    und MikroTik (RouterOS 7; Router in der Frist nicht neu starten), sonst
+    eine Anleitung zum manuellen Eintragen. Laufende Umstellungen und der
+    Verlauf stehen auf der Seite "PSK".
 
 **Peer-Namen im Dashboard/Netzplan:** Die Spalte "Name" im WireGuard-Status
 sowie die Beschriftungen im Netzplan werden aus der WireGuard-Config des
@@ -430,6 +443,11 @@ empfehlenswert.
   den PSK aller Verbindungen preisgeben. Hinweis: Bei einem verlorenen
   Gerät hilft ein neuer PSK nicht (der Finder hat auch den privaten
   Schlüssel) - dann den Peer entfernen.
+- **PSK-Rotation:** Der alte PSK verlässt den Server nie. Während einer
+  Umstellung liegen alter und neuer Wert auf dem Server unter
+  `/etc/wireguard/.wgacl-psk/` (Verzeichnis 700, Dateien 600) und werden
+  nach der Entscheidung gelöscht. Auf MikroTik steht der alte PSK bis zum
+  Fristende im temporären Skript `wgacl-psk-check`.
 
 ## Troubleshooting
 

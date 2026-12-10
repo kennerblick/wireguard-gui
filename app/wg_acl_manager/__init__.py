@@ -13,6 +13,7 @@ Geschaeftslogik in den uebrigen Modulen:
 - acl.py          - DB-Regeln <-> Firewall uebersetzen (inkl. Gruppen-Aufloesung)
 - tags.py         - Gruppen ("alle MikroTiks" usw.)
 - provisioning.py - Setup-Skripte fuer neue Clients, Peer-Registrierung
+- psk_rotation.py - PSK nachruesten/rotieren mit Rueckfall-Waechter
 
 Cross-Modul-Aufrufe erfolgen als `from . import wireguard` und dann
 `wireguard.run_on_target(...)`, NICHT `from .wireguard import run_on_target`.
@@ -48,4 +49,6 @@ def create_app():
         from . import acl
         with app.app_context():
             acl.reapply_all_on_startup()
+        from . import psk_rotation
+        psk_rotation.resume_pending()
     return app

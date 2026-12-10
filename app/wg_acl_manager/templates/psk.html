@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="panel">
+    <h2>PresharedKey nachruesten / rotieren</h2>
+    <p class="muted small">
+        Ein PSK wird pro Peer umgestellt. Hub und Client bekommen den neuen
+        Wert jeweils mit einem Rueckfall-Waechter: gelingt innerhalb der Frist
+        ein Handshake, gilt der neue PSK auf beiden Seiten, sonst stellen beide
+        den alten Wert wieder her. Der neue PSK entsteht im Browser und wird
+        nirgends gespeichert.
+    </p>
+    {% if wg_error %}
+    <p class="error-text">WireGuard-Status nicht lesbar: {{ wg_error }}</p>
+    {% else %}
+    <table class="rules-table">
+        <thead><tr><th>Name</th><th>IP</th><th>System</th><th>PSK</th><th></th></tr></thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.client.label }}</td>
+                <td class="mono small">{{ r.client.wg_ip }}</td>
+                <td>{{ r.client.system or "-" }}</td>
+                <td>
+                    {% if not r.peer %}<span class="muted small">nicht auf dem Server</span>
+                    {% elif r.peer.pubkey in pending_pubkeys %}<span class="badge">Umstellung laeuft</span>
+                    {% elif r.peer.has_psk %}<span class="badge badge-psk">PSK</span>
+                    {% else %}<span class="muted small">keiner</span>{% endif %}
+                </td>
+                <td>
+                    {% if r.own_tunnel %}<span class="muted small">Tunnel dieser App</span>
+                    {% elif r.peer %}<a class="btn btn-tiny" href="{{ url_for('psk_client', client_id=r.client.id) }}">{{ "Rotieren" if r.peer.has_psk else "Nachruesten" }}</a>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <h2>Laufende Umstellungen</h2>
+    {% if status_error %}
+    <p class="error-text">Status nicht lesbar: {{ status_error }}</p>
+    {% elif not pending %}
+    <p class="muted small">Keine.</p>
+    {% else %}
+    <table class="rules-table">
+        <thead><tr><th>Peer</th><th>Automatische Ruecknahme um</th></tr></thead>
+        <tbody>
+            {% for p in pending %}
+            <tr><td>{{ p.label }}</td><td>{{ p.deadline_text }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <h3>Verlauf (Hub)</h3>
+    {% if not log %}
+    <p class="muted small">Noch keine Umstellungen.</p>
+    {% else %}
+    <table class="rules-table">
+        <thead><tr><th>Zeit</th><th>Peer</th><th>Ergebnis</th></tr></thead>
+        <tbody>
+            {% for e in log %}
+            <tr>
+                <td>{{ e.time_text }}</td>
+                <td>{{ e.label }}</td>
+                <td>{% if e.result == "bestaetigt" %}<span class="badge badge-psk">bestaetigt</span>{% else %}<span class="error-text">{{ e.result }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+
+{% endblock %}

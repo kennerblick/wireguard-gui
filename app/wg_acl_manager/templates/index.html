@@ -46,6 +46,7 @@
                         <button type="button" class="link-btn" onclick="document.getElementById('perm-dialog-{{ p.client.id }}').showModal()">{{ p.name or p.client.label }}</button>
                         {% if p.client.system %}<span class="badge badge-system">{{ system_labels[p.client.system] }}</span>{% endif %}
                         {% if p.has_psk %}<span class="badge badge-psk" title="PresharedKey gesetzt">PSK</span>{% endif %}
+                        <a class="small" href="{{ url_for('psk_client', client_id=p.client.id) }}" title="PresharedKey nachruesten/rotieren">{{ "PSK rotieren" if p.has_psk else "PSK nachruesten" }}</a>
                     </td>
                     <td class="mono small">{{ p.client.wg_ip }}</td>
                     <td>{{ p.endpoint }}</td>
