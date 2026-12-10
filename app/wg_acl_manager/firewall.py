@@ -111,10 +111,12 @@ def build_apply_script(client_ip: str, rules: list, hook_chain: str) -> str:
         port = r["port"]
 
         dest_part = "" if dest.lower() in ("any", "0.0.0.0/0", "") else f"-d {dest} "
-        if proto == "icmp":
-            proto_part = "-p icmp "
-        elif proto == "all" or port is None:
+        if proto == "all":
             proto_part = ""
+        elif proto == "icmp" or port is None:
+            # ICMP hat keinen Port; tcp/udp ohne Port = alle Ports dieses
+            # Protokolls (nicht alle Protokolle).
+            proto_part = f"-p {proto} "
         else:
             # Portbereiche werden als "start-end" gespeichert (wie die IP-Bereiche
             # in config.py), iptables --dport erwartet dafuer aber "start:end".

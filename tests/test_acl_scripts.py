@@ -96,3 +96,10 @@ def test_build_apply_script_icmp_filters_protocol_without_port():
     script = build_apply_script("10.250.0.210", rules, "FORWARD")
     assert "iptables -A WGACL_10_250_0_210 -d 10.250.0.1 -p icmp -j ACCEPT" in script
     assert "--dport" not in script
+
+
+def test_build_apply_script_tcp_without_port_keeps_protocol_filter():
+    rules = [{"dest_ip": "10.250.0.1", "protocol": "tcp", "port": None}]
+    script = build_apply_script("10.250.0.210", rules, "FORWARD")
+    assert "iptables -A WGACL_10_250_0_210 -d 10.250.0.1 -p tcp -j ACCEPT" in script
+    assert "--dport" not in script
