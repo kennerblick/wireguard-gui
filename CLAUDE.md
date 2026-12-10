@@ -30,7 +30,10 @@ docker compose -f docker-compose.local.yml up -d --build        # EXEC_MODE=loca
   Tests legen per `config.DB_PATH` + `db.init_db()` eine Temp-DB an.
 - Unter Windows schlägt `test_networks.py::test_set_peer_allowed_ips_rewrites_only_matching_peer_block`
   fehl (der Test baut `PATH` mit `:`-Trenner und ruft echtes `bash` auf) - in
-  CI (Linux) grün, kein Regressionssignal.
+  CI (Linux) grün, kein Regressionssignal. Ebenso werden unter Windows die
+  POSIX-Tests (`posix_only`, u.a. die Wächter-Durchläufe in
+  `tests/test_psk_rotation.py` mit falschem `wg`) übersprungen - die laufen
+  nur unter Linux (CI, WSL).
 - Ohne WG-Server schlägt `run_on_target()` einfach fehl; CRUD funktioniert
   trotzdem, nur Status/Anwenden zeigen Fehler. Echter End-to-End-Test
   braucht einen Linux-Host mit WireGuard + iptables (z.B. Wegwerf-VM).
@@ -69,6 +72,7 @@ Routen-Module dort eintragen). Fachlogik:
 | `policies.py` | Dienstgruppen und Freigaben (siehe unten) |
 | `networks.py` | verwaltete Netze (LAN hinter einem Router) |
 | `provisioning.py` | Setup-Skripte für neue Peers, `register_peer_on_target()` |
+| `psk_rotation.py` | PSK nachrüsten/rotieren: Hub-Script mit Rückfall-Wächter, Client-Skripte |
 
 **Testbarkeits-Konvention (bei jeder Änderung einhalten):** Cross-Modul-
 Aufrufe immer modul-qualifiziert (`from . import wireguard` →
@@ -201,9 +205,33 @@ Kanten zum Zielgruppen-Knoten.
   auf dem Server per mktemp-Datei + `wg set … preshared-key` und als
   `PresharedKey`-Zeile im `[Peer]`-Block. Nie in DB, Log, Flash oder URL;
   Downloads tragen `Cache-Control: no-store`. Kein globaler PSK für alle
-  Peers (ein kompromittiertes Gerät gäbe sonst alle preis). Rotation und
-  Nachrüsten sind noch offen (geplant: pro Peer mit Rückfall-Wächter auf dem
-  Hub, weil WireGuard kein Übergangsfenster mit zwei PSKs kennt).
+  Peers (ein kompromittiertes Gerät gäbe sonst alle preis).
+
+### PSK nachrüsten/rotieren (`/psk`, `psk_rotation.py`)
+
+WireGuard kennt kein Übergangsfenster mit zwei PSKs, deshalb pro Peer mit
+Rückfall-Wächter auf **beiden** Seiten: `build_start_script()` sichert den
+alten PSK auf dem Hub (`/etc/wireguard/.wgacl-psk/<id>.old`, 600), setzt
+den neuen live und startet `watchdog.sh` per `setsid nohup`. Der Wächter
+bestätigt bei einem Handshake **nach** seinem Startzeitpunkt (der gelingt
+nur, wenn beide Seiten den neuen PSK haben) und schreibt erst dann die
+Server-Config; ohne Handshake bis Fristende setzt er den alten Wert zurück
+(`(none)` → `preshared-key /dev/null`). Das Linux-Client-Skript nutzt
+dasselbe Start-Script und denselben Wächter mit dem Hub als Peer;
+Windows (Config + Dienst neu anlegen, wartet im Vordergrund) und MikroTik
+(`:execute` eines Prüfskripts) sinngemäß. Damit landen beide Seiten immer
+im selben Zustand. Eigenschaften, die erhalten bleiben müssen:
+- Der alte PSK verlässt den Hub nie; der neue steht im Script nur in einer
+  `printf`-Zeile (Builtin), awk liest ihn per `getline` aus der Datei.
+- `WATCHDOG_SCRIPT` ohne Platzhalter/Geheimnisse, Körper in `main()` und
+  Ersetzen per `mv` (bash liest Scripts während der Ausführung).
+- Ein Wächter pro Peer (`flock`); `build_status_script()` stößt verwaiste
+  Wächter neu an - beim Aufruf von `/psk` und über `resume_pending()` beim
+  Start im local-Modus (Container-Neustart tötet den Wächter).
+- „Hub umstellen“ läuft per `fetch` (JSON bei `X-Requested-With: fetch`),
+  damit die Seite mit dem PSK im JS-Speicher offen bleibt und das
+  Client-Skript danach noch passt.
+- Der Tunnel der App selbst (`CONTAINER_WG_IP`, ssh-Modus) ist ausgenommen.
 
 ### CSRF
 
@@ -232,4 +260,6 @@ Wert pro Start.
 1. `run_on_target()` ohne Retry/Backoff.
 2. Basic-Auth ohne Rate-Limiting/Lockout; die App selbst spricht kein TLS
    (Reverse-Proxy nötig, sobald PSKs oder Zugangsdaten übers Netz gehen).
-3. PSK nachrüsten/rotieren für bestehende Peers fehlt noch.
+3. PSK-Rotation nur pro Peer, kein „alle rotieren“ (Warteschlange). Die
+   Windows- und MikroTik-Skripte der Rotation sind nicht auf echten Geräten
+   getestet, nur der Bash-Wächter (mit falschem `wg`).

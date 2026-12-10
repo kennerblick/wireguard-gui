@@ -14,6 +14,8 @@ services:
     build: .
     container_name: wg-acl-manager
     restart: unless-stopped
+    # Raeumt beendete Hintergrundprozesse (PSK-Waechter, psk_rotation.py) ab.
+    init: true
     network_mode: host
     cap_add:
       - NET_ADMIN

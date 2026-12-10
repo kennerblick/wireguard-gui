@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="panel">
+    <h2>PSK {{ "rotieren" if peer and peer.has_psk else "nachruesten" }}: {{ client.label }} <span class="mono small">{{ client.wg_ip }}</span></h2>
+    <p><a href="{{ url_for('psk_overview') }}">&larr; Zur Uebersicht</a></p>
+
+    {% if error %}
+    <p class="error-text">{{ error }}</p>
+    {% elif pending %}
+    <p>
+        <span class="badge">Umstellung laeuft</span>
+        Automatische Ruecknahme um {{ pending[0].deadline_text }}, falls bis
+        dahin kein Handshake mit dem neuen PSK gelingt. Ergebnis unter
+        <a href="{{ url_for('psk_overview') }}">PSK</a>.
+    </p>
+    {% else %}
+    <p class="muted small">
+        Aktuell: {{ "PSK gesetzt" if peer.has_psk else "kein PSK" }}.
+        System: {{ client.system or "unbekannt" }}
+        {% if client.system not in ("linux", "windows", "mikrotik") %}(kein fertiges Skript, Anleitung zum manuellen Eintragen){% endif %}.
+    </p>
+
+    <ol>
+        <li>Frist waehlen. Beide Seiten muessen innerhalb dieser Zeit umgestellt sein.</li>
+        <li><strong>Client-Skript</strong> herunterladen und auf dem Client ausfuehren.</li>
+        <li><strong>Hub umstellen</strong> (die Seite bleibt dabei offen). Die Reihenfolge von 2 und 3 ist egal.
+            Ist der Client nur ueber den Tunnel erreichbar: zuerst das Client-Skript
+            (Linux/MikroTik: die laufende Session haelt noch bis zu 2 Minuten), dann
+            sofort den Hub.</li>
+        <li>Fuer die Bestaetigung braucht es Verkehr im Tunnel (PersistentKeepalive
+            genuegt). Ohne Handshake bis Fristende setzen beide Seiten den alten
+            Wert zurueck.</li>
+    </ol>
+
+    <p>
+        <label>Frist (Minuten)
+            <input type="number" id="psk-window" min="{{ window_min }}" max="{{ window_max }}" value="{{ window_default }}">
+        </label>
+        <button type="button" class="btn btn-tiny" id="psk-regen" onclick="pskRegenerate()">Neuen PSK erzeugen</button>
+        <span class="muted small" id="psk-state"></span>
+    </p>
+
+    <form method="post" action="{{ url_for('psk_client_script', client_id=client.id) }}" class="inline-form" onsubmit="return pskFill(this)">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="psk">
+        <input type="hidden" name="window">
+        <button type="submit" class="btn">1. Client-Skript herunterladen</button>
+    </form>
+
+    <form method="post" action="{{ url_for('psk_start', client_id=client.id) }}" class="inline-form" id="psk-hub-form"
+          onsubmit="return pskStartHub(this, 'Hub fuer {{ client.label }} jetzt auf den neuen PSK umstellen?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="psk">
+        <input type="hidden" name="window">
+        <button type="submit" class="btn btn-primary">2. Hub umstellen</button>
+    </form>
+    <p id="psk-hub-result"></p>
+    <p class="muted small">
+        Beide Schaltflaechen nutzen denselben PSK, solange diese Seite offen
+        bleibt. Neu laden oder "Neuen PSK erzeugen" verwirft ihn - dann das
+        Client-Skript erneut herunterladen.
+    </p>
+    {% endif %}
+</section>
+
+<script>
+(function () {
+    var psk = "";
+    window.pskRegenerate = function () {
+        var bytes = new Uint8Array(32);
+        window.crypto.getRandomValues(bytes);
+        var bin = "";
+        for (var i = 0; i < bytes.length; i++) {
+            bin += String.fromCharCode(bytes[i]);
+        }
+        psk = btoa(bin);
+        var state = document.getElementById("psk-state");
+        if (state) {
+            state.textContent = "Neuer PSK erzeugt (" + new Date().toLocaleTimeString() + ").";
+        }
+    };
+    window.pskFill = function (form) {
+        form.elements["psk"].value = psk;
+        form.elements["window"].value = document.getElementById("psk-window").value;
+        return true;
+    };
+    // Hub-Schritt per fetch: die Seite bleibt offen, damit das Client-Skript
+    // danach noch mit demselben PSK heruntergeladen werden kann.
+    window.pskStartHub = function (form, question) {
+        if (!confirm(question)) {
+            return false;
+        }
+        pskFill(form);
+        if (!window.fetch) {
+            return true;  // ohne fetch: normales Absenden (Seite laedt neu)
+        }
+        var button = form.querySelector("button");
+        var result = document.getElementById("psk-hub-result");
+        button.disabled = true;
+        fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: {"X-Requested-With": "fetch"},
+            credentials: "same-origin"
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            result.textContent = data.message;
+            result.className = data.ok ? "" : "error-text";
+            if (!data.ok) {
+                button.disabled = false;
+            } else {
+                document.getElementById("psk-regen").disabled = true;
+            }
+        }).catch(function () {
+            result.textContent = "Keine gueltige Antwort - Status unter PSK pruefen.";
+            result.className = "error-text";
+        });
+        return false;
+    };
+    pskRegenerate();
+})();
+</script>
+
+{% endblock %}

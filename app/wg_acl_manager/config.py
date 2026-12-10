@@ -17,6 +17,9 @@ WG_SERVER_TUNNEL_IP = os.environ.get("WG_SERVER_TUNNEL_IP", "10.250.0.1")
 WG_SERVER_SSH_USER = os.environ.get("WG_SERVER_SSH_USER", "root")
 WG_SERVER_ENDPOINT = os.environ.get("WG_SERVER_ENDPOINT", "")
 TARGET_WG_INTERFACE = os.environ.get("TARGET_WG_INTERFACE", "wg0")
+# Eigene Tunnel-IP des Containers im ssh-Modus (siehe entrypoint.sh) - dieser
+# Peer traegt die SSH-Verbindung und wird von der PSK-Umstellung ausgenommen.
+CONTAINER_WG_IP = os.environ.get("CONTAINER_WG_IP", "10.250.0.250")
 
 EXEC_MODE = os.environ.get("EXEC_MODE", "ssh").strip().lower()
 if EXEC_MODE not in ("ssh", "local"):
