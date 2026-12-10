@@ -245,7 +245,7 @@ im selben Zustand. Eigenschaften, die erhalten bleiben müssen:
 ### Redundanz (`ha.py`)
 
 HA-Verbund aus dem Repo `wireguard` (`ha/`): zwei Knoten, keepalived über
-den Link-Tunnel `wg1`, Hetzner-Failover-IP, die App läuft nur auf dem
+den Link-Tunnel `wg1`, Failover-IP des Hosters, die App läuft nur auf dem
 MASTER; `wg-ha-watchdog` synchronisiert DB und `wg0.conf` alle 2 Minuten.
 Die App liest nur `status.json` (Mount `/run/wg-ha:ro` in dessen
 `docker-compose.ha.yml`) und zeigt Panel + Banner; sie startet keine

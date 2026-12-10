@@ -9,7 +9,7 @@ NOW = 1_900_000_000
 
 def write_status(tmp_path, **overrides):
     data = {
-        "node": "upload", "role": "dual-role", "state": "MASTER", "state_code": 1,
+        "node": "node-b", "role": "dual-role", "state": "MASTER", "state_code": 1,
         "hub_up": 1, "app_running": 1, "client_up": 0, "peer_reachable": 1,
         "failover_mine": 1, "failover_checked": NOW - 60, "last_sync_sent": NOW - 90,
         "last_sync_received": 0, "handshakes_recent": 12, "acl_chains": 20, "timestamp": NOW - 30,
@@ -86,7 +86,7 @@ def test_dashboard_panel_and_banner(web, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "HA_STATUS_FILE", write_status(tmp_path, state="BACKUP", timestamp=0))
     body = web.get("/").get_data(as_text=True)
     assert "<h2>Redundanz</h2>" in body
-    assert "upload" in body and "BACKUP" in body
+    assert "node-b" in body and "BACKUP" in body
     # Banner erscheint auf jeder Seite, nicht nur auf dem Dashboard.
     tags_body = web.get("/tags").get_data(as_text=True)
-    assert "Redundanz: Dieser Knoten (upload) ist BACKUP" in tags_body
+    assert "Redundanz: Dieser Knoten (node-b) ist BACKUP" in tags_body

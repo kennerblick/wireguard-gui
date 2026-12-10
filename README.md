@@ -402,7 +402,7 @@ empfehlenswert.
 
 ## Redundanz (wg-ha)
 
-Für den Betrieb mit zwei Hub-Knoten (keepalived, Hetzner-Failover-IP,
+Für den Betrieb mit zwei Hub-Knoten (keepalived, Failover-IP des Hosters,
 Link-Tunnel `wg1`) gibt es im Repo `wireguard` das Verzeichnis `ha/`; dort
 steht auch die Einrichtung. Die App läuft dabei nur auf dem MASTER, der
 `wg-ha-watchdog` kopiert DB und `wg0.conf` alle 2 Minuten zum Partner. Die
