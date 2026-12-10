@@ -44,8 +44,11 @@ def _download(content, filename, mimetype):
 def _read_psk():
     """PSK aus dem Formular: (psk_oder_None, fehler_oder_None). Wird im Browser
     erzeugt (provision.html, crypto.getRandomValues) und ausschliesslich per
-    POST-Body uebertragen - nie in einer URL, nie in der DB."""
+    POST-Body uebertragen - nie in einer URL, nie in der DB. Pflicht: neue
+    Peers werden nur noch mit PSK ausgeliefert."""
     psk = provisioning.validate_wg_psk(request.form.get("psk", ""))
+    if psk is None:
+        return None, "PresharedKey fehlt - neue Peers werden nur mit PSK bereitgestellt."
     if psk is False:
         return None, "Ungueltiger PresharedKey (muss ein Base64-kodierter 32-Byte-Wert sein)."
     return psk, None
