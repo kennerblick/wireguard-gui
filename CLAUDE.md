@@ -200,8 +200,9 @@ Kanten zum Zielgruppen-Knoten.
   gesetzt. Plattform-Tags kommen aus `config.PROVISION_PLATFORM_TAGS`.
 - **PresharedKey:** pro Peer, im Browser erzeugt (`provision.html`,
   `crypto.getRandomValues`), deshalb ist Schritt 1 (`/provision/script`) ein
-  POST - ein PSK darf nie in eine URL. Geprüft mit `validate_wg_psk()`
-  (leer = kein PSK), in die Vorlagen über `_psk_values()`
+  POST - ein PSK darf nie in eine URL. Geprüft mit `validate_wg_psk()`;
+  `_read_psk()` verlangt einen PSK (Pflicht seit alle Peers einen haben -
+  nicht wieder optional machen), in die Vorlagen über `_psk_values()`
   (`@@PSK_LINE@@`, `@@PSK_ATTR@@` für RouterOS, `@@SECRET_NOTE@@`),
   auf dem Server per mktemp-Datei + `wg set … preshared-key` und als
   `PresharedKey`-Zeile im `[Peer]`-Block. Nie in DB, Log, Flash oder URL;

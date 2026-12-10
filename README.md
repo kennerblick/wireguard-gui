@@ -311,9 +311,10 @@ iptables-Grundkonfiguration.
     geänderte Gruppen-Mitgliedschaften wirken wie bei Gruppen-Regeln erst
     nach erneutem "Anwenden". In der Client-Karte erscheinen geerbte
     Freigaben als Badge, im Netzplan als Kante zur Zielgruppe.
-13. **PresharedKey**: Bei "Client bereitstellen" ist "PresharedKey
-    verwenden" standardmäßig an. Für Linux, Windows, MikroTik und Ubuntu
-    Desktop landet der PSK in Skript bzw. Config und wird bei der
+13. **PresharedKey**: Bei "Client bereitstellen" bekommt jeder neue Peer
+    immer einen eigenen PSK (ohne PSK lehnt der Server die Bereitstellung
+    ab). Für Linux, Windows, MikroTik und Ubuntu Desktop landet der PSK in
+    Skript bzw. Config und wird bei der
     Registrierung auf dem Server gesetzt. Das Dashboard zeigt je Peer ein
     "PSK"-Badge, wenn auf dem Server ein PSK gesetzt ist.
 14. **PSK nachrüsten/rotieren**: Unter "PSK" (oder per Link in der
@@ -470,8 +471,8 @@ Zu beachten:
   Public Key und Endpoint des Servers, aber **keinen** privaten Schlüssel
   der App oder anderer Peers - der private Schlüssel des neuen Clients wird
   ausschließlich lokal auf dessen eigenem Gerät erzeugt.
-- **PresharedKey (PSK):** Standardmäßig bekommt jeder neu bereitgestellte
-  Peer einen eigenen, zufälligen PSK. Er wird im Browser erzeugt
+- **PresharedKey (PSK):** Jeder neu bereitgestellte Peer bekommt
+  zwingend einen eigenen, zufälligen PSK. Er wird im Browser erzeugt
   (`crypto.getRandomValues`), nur per POST übertragen (nie in einer URL),
   in die Anleitung und die Server-Config geschrieben und von der App
   **nicht gespeichert**. Heruntergeladene Dateien mit PSK enthalten einen

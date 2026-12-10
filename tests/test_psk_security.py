@@ -209,3 +209,14 @@ def test_provision_script_rejects_invalid_psk(client):
     with client.session_transaction() as sess:
         flashes = [msg for _, msg in sess.get("_flashes", [])]
     assert any("PresharedKey" in msg for msg in flashes)
+
+
+def test_provision_script_requires_psk(client):
+    token = set_token(client)
+    resp = client.post("/provision/script", data={
+        "label": "x", "ip": "10.250.0.201", "platform": "linux", "psk": "", "csrf_token": token,
+    })
+    assert resp.status_code == 302
+    with client.session_transaction() as sess:
+        flashes = [msg for _, msg in sess.get("_flashes", [])]
+    assert any("PresharedKey fehlt" in msg for msg in flashes)
