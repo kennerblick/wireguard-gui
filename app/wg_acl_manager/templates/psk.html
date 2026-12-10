@@ -20,7 +20,18 @@
             <tr>
                 <td>{{ r.client.label }}</td>
                 <td class="mono small">{{ r.client.wg_ip }}</td>
-                <td>{{ r.client.system or "-" }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('psk_set_system', client_id=r.client.id) }}" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="back" value="overview">
+                        <select name="system" onchange="this.form.submit()" title="System (bestimmt das Client-Skript)">
+                            <option value="" {% if not r.client.system %}selected{% endif %}>unbekannt</option>
+                            {% for key, name in systems.items() %}
+                            <option value="{{ key }}" {% if r.client.system == key %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </td>
                 <td>
                     {% if not r.peer %}<span class="muted small">nicht auf dem Server</span>
                     {% elif r.peer.pubkey in pending_pubkeys %}<span class="badge">Umstellung laeuft</span>
@@ -66,7 +77,7 @@
             <tr>
                 <td>{{ e.time_text }}</td>
                 <td>{{ e.label }}</td>
-                <td>{% if e.result == "bestaetigt" %}<span class="badge badge-psk">bestaetigt</span>{% else %}<span class="error-text">{{ e.result }}</span>{% endif %}</td>
+                <td>{% if e.result == "bestaetigt" %}<span class="badge badge-psk">bestaetigt</span>{% elif e.result == "verworfen" %}<span class="muted" title="Anderer PSK aktiv (z.B. nach Failover) - nichts geaendert">verworfen</span>{% else %}<span class="error-text">{{ e.result }}</span>{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>

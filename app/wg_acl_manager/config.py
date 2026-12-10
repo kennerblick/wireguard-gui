@@ -21,6 +21,13 @@ TARGET_WG_INTERFACE = os.environ.get("TARGET_WG_INTERFACE", "wg0")
 # Peer traegt die SSH-Verbindung und wird von der PSK-Umstellung ausgenommen.
 CONTAINER_WG_IP = os.environ.get("CONTAINER_WG_IP", "10.250.0.250")
 
+# Redundanz (wg-ha, siehe ha.py): Zustandsdatei der wg-ha-Skripte, per
+# docker-compose.ha.yml read-only eingebunden. Fehlt sie, gibt es kein HA.
+# Grenzwerte wie die Zabbix-Makros {$WGHA.STATUS.MAXAGE}/{$WGHA.SYNC.MAXAGE}.
+HA_STATUS_FILE = os.environ.get("HA_STATUS_FILE", "/run/wg-ha/status.json")
+HA_STATUS_MAX_AGE = 300
+HA_SYNC_MAX_AGE = 600
+
 EXEC_MODE = os.environ.get("EXEC_MODE", "ssh").strip().lower()
 if EXEC_MODE not in ("ssh", "local"):
     print(f"[app] WARNUNG: unbekannter EXEC_MODE={EXEC_MODE!r} - falle zurueck auf 'ssh'.")

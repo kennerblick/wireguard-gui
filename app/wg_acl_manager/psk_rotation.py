@@ -17,6 +17,9 @@ Seiten:
    geschrieben). Kommt bis zum Fristende keiner, setzt jeder Waechter seine
    Seite auf den alten Wert zurueck. Beide Seiten landen so immer im selben
    Zustand, auch wenn eine Seite nie umgestellt wurde.
+4. Ist auf dem Interface ein anderer PSK aktiv als der gesetzte (Failover
+   mit synchronisierter Config, manueller Eingriff), verwirft der Waechter
+   die Umstellung, ohne etwas zu aendern.
 
 Geheimnisse: der neue PSK wird im Browser erzeugt und nur per POST-Body
 uebertragen (siehe routes/psk.py), der alte verlaesst den Hub nie. Im Script
@@ -56,8 +59,16 @@ main() {
   START=$(sed -n 's/^START=//p' "$P.pending")
   DEADLINE=$(sed -n 's/^DEADLINE=//p' "$P.pending")
 
-  local result=revert hs
+  # Nur handeln, solange auf dem Interface noch der PSK aktiv ist, den diese
+  # Umstellung gesetzt hat. Sonst hat jemand anderes umgestellt - z.B.
+  # wg-quick/wg syncconf aus einer (per wg-ha synchronisierten) Config nach
+  # einem Failover oder ein manueller Eingriff. Dann weder bestaetigen noch
+  # zuruecksetzen, um diesen neueren Stand nicht zu ueberschreiben.
+  local result=revert hs cur new
+  new=$(cat "$P.new")
   while :; do
+    cur=$(wg show "$IFACE" preshared-keys 2>/dev/null | awk -v p="$PUB" '$1 == p { print $2 }')
+    if [ "$cur" != "$new" ]; then result=discard; break; fi
     hs=$(wg show "$IFACE" latest-handshakes 2>/dev/null | awk -v p="$PUB" '$1 == p { print $2 }')
     if [ -n "$hs" ] && [ "$hs" -gt "$START" ]; then result=confirm; break; fi
     [ "$(date +%s)" -ge "$DEADLINE" ] && break
@@ -65,7 +76,9 @@ main() {
   done
 
   local msg
-  if [ "$result" = confirm ]; then
+  if [ "$result" = discard ]; then
+    msg=verworfen
+  elif [ "$result" = confirm ]; then
     if persist "$PUB" "$P.new" "$CONF"; then msg=bestaetigt; else msg=bestaetigt-config-fehler; fi
   else
     local src="$P.old"
@@ -414,7 +427,8 @@ Fuer dieses System gibt es kein fertiges Skript. Im [Peer]-Block des Hubs
 
 PresharedKey = @@PSK@@
 
-eintragen bzw. ersetzen und den Tunnel neu verbinden (NetworkManager:
+eintragen bzw. ersetzen - genau so, OHNE Anfuehrungszeichen (sonst laedt
+WireGuard die Config nicht) - und den Tunnel neu verbinden (NetworkManager:
 Verbindung bearbeiten -> WireGuard -> Peer -> Preshared key).
 
 Der Hub muss innerhalb von @@MINUTES@@ Minuten umgestellt werden

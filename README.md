@@ -328,8 +328,14 @@ iptables-Grundkonfiguration.
     Fertige Skripte gibt es für Linux (wg-quick, `wg0`), Windows (von dieser
     App eingerichteter Tunnel-Dienst; Fenster bis zum Ende offen lassen)
     und MikroTik (RouterOS 7; Router in der Frist nicht neu starten), sonst
-    eine Anleitung zum manuellen Eintragen. Laufende Umstellungen und der
-    Verlauf stehen auf der Seite "PSK".
+    eine Anleitung zum manuellen Eintragen. Welches Skript es gibt, bestimmt
+    das System des Peers - auf der Seite "PSK" (Übersicht und Peer-Seite)
+    oder unter "Berechtigungen" änderbar. Laufende Umstellungen und der
+    Verlauf stehen auf der Seite "PSK". Ist nur eine Seite umgestellt, warnt
+    der Browser vor dem Schließen. War die Seite trotzdem zu, nachdem das
+    Client-Skript lief: den PSK aus dem Skript unter "Client-Skript schon
+    ausgeführt…" einfügen und den Hub umstellen, solange die Frist auf dem
+    Client läuft - oder die automatische Rücknahme abwarten.
 
 **Peer-Namen im Dashboard/Netzplan:** Die Spalte "Name" im WireGuard-Status
 sowie die Beschriftungen im Netzplan werden aus der WireGuard-Config des
@@ -393,6 +399,37 @@ Container-(Neu-)Start ohnehin automatisch aus der DB neu auf (siehe oben) -
 `netfilter-persistent` ist dort für diese Regeln optional, für sonstige
 (nicht von dieser App verwaltete) iptables-Regeln auf dem Host aber weiter
 empfehlenswert.
+
+## Redundanz (wg-ha)
+
+Für den Betrieb mit zwei Hub-Knoten (keepalived, Hetzner-Failover-IP,
+Link-Tunnel `wg1`) gibt es im Repo `wireguard` das Verzeichnis `ha/`; dort
+steht auch die Einrichtung. Die App läuft dabei nur auf dem MASTER, der
+`wg-ha-watchdog` kopiert DB und `wg0.conf` alle 2 Minuten zum Partner. Die
+App selbst schaltet nichts um, sie zeigt nur an:
+
+- **Dashboard, Abschnitt "Redundanz":** Knoten und Rolle, Zustand
+  (MASTER/BACKUP/...), Partner über `wg1` erreichbar, wohin die
+  Failover-IP zeigt, letzter Sync zum Partner.
+- **Warnbanner auf jeder Seite**, wenn der Knoten nicht MASTER ist (Änderungen
+  würden überschrieben), der Status älter als 5 Minuten ist, der Partner
+  nicht erreichbar ist, die Failover-IP beim Partner liegt oder der letzte
+  Sync älter als 10 Minuten ist.
+
+Quelle ist `/run/wg-ha/status.json` der wg-ha-Skripte, eingebunden über
+`docker-compose.ha.yml` (Pfad per `HA_STATUS_FILE` änderbar). Ohne die
+Datei gibt es keine Anzeige. Die App verwaltet nur `wg0`; `wg1` und der
+Client-Tunnel `wgclient` des Standby-Knotens bleiben unberührt.
+
+Zu beachten:
+- Änderungen der letzten 2 Minuten vor einem Failover (neue Peers, Regeln,
+  bestätigte PSKs) fehlen auf dem neuen MASTER.
+- Eine laufende PSK-Umstellung endet bei einem Failover: Der Wächter auf
+  dem alten Knoten wird mit dem Container gestoppt. Startet er später
+  wieder, prüft er zuerst, ob noch der von ihm gesetzte PSK aktiv ist, und
+  verwirft die Umstellung sonst, ohne etwas zu ändern ("verworfen" im
+  Verlauf). Hatte der Client in der Zeit schon bestätigt, hat er den neuen
+  PSK, der neue MASTER den alten - dann den PSK des Peers erneut rotieren.
 
 ## Sicherheitshinweise
 

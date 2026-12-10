@@ -104,6 +104,7 @@ def psk_overview():
         pending=pending,
         pending_pubkeys=pending_pubkeys,
         log=log,
+        systems=SYSTEMS,
     )
 
 
@@ -128,24 +129,52 @@ def psk_client(client_id):
         window_default=psk_rotation.WINDOW_DEFAULT_MINUTES,
         window_min=psk_rotation.WINDOW_MIN_MINUTES,
         window_max=psk_rotation.WINDOW_MAX_MINUTES,
+        systems=SYSTEMS,
     )
+
+
+SYSTEMS = {"linux": "Linux", "windows": "Windows", "mikrotik": "MikroTik"}
+
+
+@app.route("/psk/<int:client_id>/system", methods=["POST"])
+def psk_set_system(client_id):
+    """System eines Peers setzen - bestimmt, welches Client-Skript die
+    Umstellung liefert (gleiche Bedeutung wie auf "Berechtigungen")."""
+    client = _load_client(client_id)
+    system = request.form.get("system", "").strip().lower() or None
+    if system is not None and system not in SYSTEMS:
+        flash(f"Ungueltiges System: {system!r}", "error")
+    else:
+        db = get_db()
+        db.execute("UPDATE clients SET system = ? WHERE id = ?", (system, client_id))
+        db.commit()
+        flash(f"{client['label']}: System auf {SYSTEMS.get(system, 'unbekannt')} gesetzt.", "success")
+    if request.form.get("back") == "overview":
+        return redirect(url_for("psk_overview"))
+    return redirect(url_for("psk_client", client_id=client_id))
 
 
 @app.route("/psk/<int:client_id>/client-script", methods=["POST"])
 def psk_client_script(client_id):
     client = _load_client(client_id)
+
+    def fail(message):
+        # Per fetch: Meldung direkt anzeigen - ein Neuladen wuerde den PSK
+        # in der Seite verwerfen.
+        if request.headers.get("X-Requested-With") == "fetch":
+            return message, 400, {"Content-Type": "text/plain; charset=utf-8"}
+        flash(message, "error")
+        return redirect(url_for("psk_client", client_id=client_id))
+
     psk, window, error = _read_inputs()
     if error:
-        flash(error, "error")
-        return redirect(url_for("psk_client", client_id=client_id))
+        return fail(error)
     if _is_own_tunnel(client):
-        flash("Der Tunnel dieser App wird nicht umgestellt.", "error")
-        return redirect(url_for("psk_client", client_id=client_id))
+        return fail("Der Tunnel dieser App wird nicht umgestellt.")
     ok, hub_pubkey = wireguard.run_on_target(f"wg show {config.TARGET_WG_INTERFACE} public-key")
     hub_pubkey = provisioning.validate_wg_pubkey(hub_pubkey or "") if ok else None
     if not hub_pubkey:
-        flash("Public Key des Servers nicht ermittelbar.", "error")
-        return redirect(url_for("psk_client", client_id=client_id))
+        return fail("Public Key des Servers nicht ermittelbar.")
     content, filename, mimetype = psk_rotation.render_client_script(
         client["system"], client["label"], client["wg_ip"], hub_pubkey, psk, window,
     )

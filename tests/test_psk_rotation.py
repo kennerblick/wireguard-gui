@@ -221,6 +221,19 @@ def test_status_restarts_dead_watchdog(tmp_path):
     assert (fake / "psk").read_text().strip() == OLD_PSK
 
 
+@posix_only
+def test_watchdog_discards_when_live_psk_changed(tmp_path):
+    """Failover/wg syncconf: auf dem Interface steht ein anderer PSK als der
+    gesetzte -> nichts bestaetigen, nichts zuruecksetzen."""
+    fake, conf, state, _ = run_rotation(tmp_path, OLD_PSK, handshake=0, window=300, wait=False)
+    (fake / "psk").write_text(OTHER + "\n")
+    (fake / "hs").write_text("9999999999\n")
+    wait_for_decision(state)
+    assert (fake / "psk").read_text().strip() == OTHER
+    assert PSK not in conf.read_text()
+    assert (state / "log").read_text().split()[1:] == [PEER, "verworfen"]
+
+
 # --- Routen ---------------------------------------------------------------
 
 def fake_target(scripts, start_out="OK 1900000000"):
@@ -329,3 +342,45 @@ def test_failed_start_masks_psk(web, monkeypatch):
                     headers={"X-Requested-With": "fetch"})
     assert resp.get_json()["ok"] is False
     assert PSK not in resp.get_data(as_text=True)
+
+
+def client_system(web):
+    from wg_acl_manager import db
+    with app.app_context():
+        return db.get_db().execute("SELECT system FROM clients WHERE id = 1").fetchone()["system"]
+
+
+def test_set_system_from_psk_pages(web):
+    resp = web.post("/psk/1/system", data={"system": "mikrotik", "csrf_token": "tok"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/psk/1")
+    assert client_system(web) == "mikrotik"
+    resp = web.post("/psk/1/system", data={"system": "", "back": "overview", "csrf_token": "tok"})
+    assert resp.headers["Location"].endswith("/psk")
+    assert client_system(web) is None
+
+
+def test_set_system_rejects_unknown_value_and_needs_csrf(web):
+    web.post("/psk/1/system", data={"system": "windows", "csrf_token": "tok"})
+    web.post("/psk/1/system", data={"system": "amiga", "csrf_token": "tok"})
+    assert client_system(web) == "windows"
+    assert web.post("/psk/1/system", data={"system": "linux"}).status_code == 400
+
+
+def test_system_decides_client_script(web):
+    web.post("/psk/1/system", data={"system": "windows", "csrf_token": "tok"})
+    resp = web.post("/psk/1/client-script", data={"psk": PSK, "window": "10", "csrf_token": "tok"})
+    assert "psk-C1.ps1" in resp.headers["Content-Disposition"]
+
+
+def test_client_script_error_is_plain_text_for_fetch(web):
+    resp = web.post("/psk/1/client-script", data={"psk": "kaputt", "window": "10", "csrf_token": "tok"},
+                    headers={"X-Requested-With": "fetch"})
+    assert resp.status_code == 400
+    assert "PresharedKey" in resp.get_data(as_text=True)
+
+
+def test_client_page_offers_system_select_and_psk_paste(web):
+    body = web.get("/psk/1").get_data(as_text=True)
+    assert 'action="/psk/1/system"' in body
+    assert 'id="psk-paste"' in body
+    assert "beforeunload" in body
