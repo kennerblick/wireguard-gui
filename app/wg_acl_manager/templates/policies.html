@@ -98,7 +98,7 @@
                 <input type="checkbox" name="service_ids" value="{{ s.id }}"
                        {% if s.id in my_ids %}checked{% endif %}
                        onchange="this.form.submit()">
-                {{ s.name }} <span class="mono small">{% if s.port %}{{ s.protocol }}/{{ s.port }}{% else %}alle{% endif %}</span>
+                {{ s.name }} <span class="mono small">{% if s.port %}{{ s.protocol }}/{{ s.port }}{% elif s.protocol == "icmp" %}icmp{% else %}alle{% endif %}</span>
             </label>
             {% endfor %}
         </form>

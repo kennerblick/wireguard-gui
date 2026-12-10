@@ -111,7 +111,9 @@ def build_apply_script(client_ip: str, rules: list, hook_chain: str) -> str:
         port = r["port"]
 
         dest_part = "" if dest.lower() in ("any", "0.0.0.0/0", "") else f"-d {dest} "
-        if proto == "all" or port is None:
+        if proto == "icmp":
+            proto_part = "-p icmp "
+        elif proto == "all" or port is None:
             proto_part = ""
         else:
             # Portbereiche werden als "start-end" gespeichert (wie die IP-Bereiche

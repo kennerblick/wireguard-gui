@@ -46,7 +46,7 @@ def add_service():
                 flash("Portbereich muss innerhalb 1-65535 liegen, mit Start kleiner als Ende.", "error")
                 return redirect(url_for("services"))
             port = f"{start}-{end}"
-    if protocol == "all":
+    if protocol in ("all", "icmp"):
         port = None
 
     try:

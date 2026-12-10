@@ -49,7 +49,7 @@
                 </td>
                 <td>{{ rule.service_name }}</td>
                 <td class="mono small">
-                    {% if rule.port %}{{ rule.protocol }}/{{ rule.port }}{% else %}alle{% endif %}
+                    {% if rule.port %}{{ rule.protocol }}/{{ rule.port }}{% elif rule.protocol == "icmp" %}icmp{% else %}alle{% endif %}
                 </td>
                 <td>
                     <form method="post" action="{{ url_for('delete_rule', rule_id=rule.id) }}">

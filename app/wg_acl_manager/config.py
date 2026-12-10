@@ -51,7 +51,8 @@ if FLASK_SECRET in _FLASK_SECRET_PLACEHOLDERS:
     FLASK_SECRET = secrets.token_hex(32)
     print("[app] HINWEIS: FLASK_SECRET nicht gesetzt - nutze zufaelligen Wert (gilt bis zum Neustart).")
 
-VALID_PROTOCOLS = {"tcp", "udp", "all"}
+# "icmp" hat keinen Port: erlaubt alle ICMP-Typen (Ping, Unreachable, ...).
+VALID_PROTOCOLS = {"tcp", "udp", "icmp", "all"}
 SERVICE_NAME_RE = re.compile(r"^[A-Za-z0-9 _.\-()]{1,64}$")
 # Einzelner Port ("10006") oder Bereich ("2500-3300", wie ihn iptables --dport
 # als "start:end" erwartet - siehe firewall.build_apply_script()).
@@ -116,6 +117,7 @@ BUILTIN_SERVICES = [
     ("LDAPS", "tcp", 636),
     ("Kerberos kpasswd (TCP)", "tcp", 464),
     ("Kerberos kpasswd (UDP)", "udp", 464),
+    ("Ping (ICMP)", "icmp", None),
     ("Alle Ports", "all", None),
 ]
 

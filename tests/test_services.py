@@ -47,3 +47,30 @@ def test_migration_backfills_veeam_into_existing_db_without_touching_other_rows(
     assert grafana["port"] == 3000
     # Kein Duplikat der unveraenderten Standarddienste.
     assert conn.execute("SELECT COUNT(*) c FROM services WHERE name = 'SSH'").fetchone()["c"] == 1
+
+
+def test_fresh_db_seeds_icmp_builtin_service(conn):
+    ping = conn.execute("SELECT * FROM services WHERE name = 'Ping (ICMP)'").fetchone()
+    assert ping["protocol"] == "icmp"
+    assert ping["port"] is None
+    assert ping["is_builtin"] == 1
+
+
+def test_add_icmp_service_ignores_port(monkeypatch, tmp_path):
+    from wg_acl_manager import app, csrf
+    monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "web.db"))
+    monkeypatch.setattr(config, "ADMIN_USER", "")
+    monkeypatch.setattr(config, "ADMIN_PASSWORD", "")
+    monkeypatch.setattr(db, "_db_ready", False)
+    app.config["TESTING"] = True
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess[csrf.SESSION_KEY] = "tok"
+    resp = client.post("/services/add", data={
+        "name": "ICMP intern", "protocol": "icmp", "port": "22", "csrf_token": "tok",
+    })
+    assert resp.status_code == 302
+    connection = sqlite3.connect(config.DB_PATH)
+    row = connection.execute("SELECT protocol, port FROM services WHERE name = 'ICMP intern'").fetchone()
+    connection.close()
+    assert row == ("icmp", None)
