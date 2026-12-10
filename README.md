@@ -210,7 +210,9 @@ iptables-Grundkonfiguration.
    ergänzen (auch Portbereiche wie `2500-3300`), zusätzlich zu den
    mitgelieferten Standarddiensten (SSH, RDP, HTTPS-Alt 8443, PostgreSQL,
    Proxmox VE, HTTP, HTTPS, Veeam VBR (10006), Veeam Data Mover
-   (2500-3300), "Alle Ports").
+   (2500-3300), "Ping (ICMP)", "Alle Ports"). Protokoll ICMP hat keinen
+   Port und erlaubt alle ICMP-Typen; die Ping-Antworten laufen über die
+   `ESTABLISHED,RELATED`-Regel.
 5. **Wartung**: Unter "Wartung" lassen sich verwaiste `WGACL_*`-Chains auf
    dem Zielserver finden und entfernen - z.B. wenn ein Client-Datensatz
    direkt in der Datenbank gelöscht wurde statt über "Entfernen" in der UI.

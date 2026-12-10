@@ -89,3 +89,10 @@ def test_build_remove_script_flushes_and_deletes_chain():
     assert f"iptables -D DOCKER-USER" in script
     assert f"iptables -F {chain}" in script
     assert f"iptables -X {chain}" in script
+
+
+def test_build_apply_script_icmp_filters_protocol_without_port():
+    rules = [{"dest_ip": "10.250.0.1", "protocol": "icmp", "port": None}]
+    script = build_apply_script("10.250.0.210", rules, "FORWARD")
+    assert "iptables -A WGACL_10_250_0_210 -d 10.250.0.1 -p icmp -j ACCEPT" in script
+    assert "--dport" not in script
