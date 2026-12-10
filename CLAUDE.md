@@ -124,7 +124,7 @@ nach erneutem „Anwenden“ (einzeln oder „Alle anwenden“).
 - `clients` (wg_ip, label, restricted, `kind` server/router/client, `system`
   windows/linux/mikrotik/NULL). `kind` und `system` sind unabhängig: Rolle im
   Netz vs. Art des Setup-Skripts.
-- `services` (name, protocol tcp/udp/icmp/all, port: Zahl, `"start-end"` oder NULL = alle, bei icmp immer NULL → `-p icmp`; tcp/udp ohne Port → `-p tcp`/`-p udp` ohne `--dport`, nur `all` hat keinen Protokollfilter; `is_builtin` schützt vor Löschen)
+- `services` (name, protocol tcp/udp/icmp/all, port: Zahl, `"start-end"` oder NULL = alle, bei icmp immer NULL → `-p icmp`; `is_builtin` schützt vor Löschen)
 - `tags` + `client_tags` - frei anlegbare Gruppen, n:m
 - `rules` - **entweder** `dest_ip` (IP/CIDR oder Sentinel `"any"`) **oder**
   `dest_tag_id`; bei Gruppen-Regeln steht in `dest_ip` der Sentinel `""`
